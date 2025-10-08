@@ -5,21 +5,16 @@ class Player(pg.sprite.Sprite):
     def __init__(self, game, x, y):
         super().__init__()
         self.game = game
-        self.groups = self.game.all_sprites
-        pg.sprite.Sprite.__init__(self, self.groups)
-
         # Загрузка спрайт-листа и настройка анимации
         # Для простоты, пока что используем один статичный спрайт
         # В будущем здесь будет логика нарезки спрайт-листа
         self.image = pg.image.load(f'assets/graphics/player/{PLAYER_IMG}').convert_alpha()
-        # Предположим, что каждый кадр 64x64, и мы берем первый кадр
         self.image = pg.transform.scale(self.image.subsurface((0, 0, 64, 64)), (TILE_SIZE, TILE_SIZE))
         
         self.rect = self.image.get_rect()
-        
-        # Используем векторы для точной позиции и скорости
         self.pos = pg.math.Vector2(x, y)
         self.vel = pg.math.Vector2(0, 0)
+        self.rect.center = self.pos
 
     def get_keys(self):
         self.vel = pg.math.Vector2(0, 0)
