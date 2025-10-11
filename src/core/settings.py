@@ -15,4 +15,5 @@ TILE_SIZE = 64
 
 # Настройки игрока
 PLAYER_SPEED = 200.0
-PLAYER_IMG = 'player_spritesheet.png' # Пока не используем, оставим квадрат
+PLAYER_IMG = 'player_spritesheet.png' 
+DIAGONAL_SCALE_FACTOR = 1.35

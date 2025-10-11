@@ -5,7 +5,7 @@ import sys
 from src.core.settings import *
 from src.entities.player import Player
 from src.core.camera import Camera
-import os # <-- Импортируем os для работы с путями
+import os 
 
 # --- Вспомогательные классы для объектов на карте ---
 class Tile(pg.sprite.Sprite):
@@ -92,13 +92,10 @@ class Game:
                     self.walls.add(plant)
                     self.objects.add(plant)
                 elif tile_char == 'P':
-                    # --- СЛОЙ 3: Игрок ---
                     self.player = Player(self, x + TILE_SIZE/2, y + TILE_SIZE/2)
-                    self.player_group.add(self.player)
         
-        # Добавляем все видимые спрайты в all_sprites для общего обновления
-        self.all_sprites.add(self.objects, self.player_group)
-                    
+        # --- ИЗМЕНЕНИЕ: all_sprites теперь включает только объекты, игрок добавляется сам ---
+        self.all_sprites.add(self.objects)  
         self.camera = Camera(self.map_width, self.map_height)
 
     def run(self):
@@ -120,17 +117,12 @@ class Game:
     def draw(self):
         self.screen.fill(BLACK)
         
-        # --- ИЗМЕНЕНИЕ: Рисуем все слои в правильном порядке ---
-        # Слой 1: Пол
         for sprite in self.tiles:
             self.screen.blit(sprite.image, self.camera.apply(sprite))
         
-        # Слой 2: Объекты
-        for sprite in self.objects:
-            self.screen.blit(sprite.image, self.camera.apply(sprite))
-        
-        # Слой 3: Игрок
-        for sprite in self.player_group:
+        # --- ИЗМЕНЕНИЕ: Рисуем все спрайты из all_sprites, включая игрока.
+        # Для правильного наслоения, можно отсортировать спрайты по их Y-координате.
+        for sprite in sorted(self.all_sprites, key=lambda s: s.rect.centery):
             self.screen.blit(sprite.image, self.camera.apply(sprite))
 
         pg.display.flip()

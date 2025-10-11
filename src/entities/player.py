@@ -1,3 +1,5 @@
+# src/entities/player.py
+
 import pygame as pg
 from src.core.settings import *
 
@@ -5,18 +7,103 @@ class Player(pg.sprite.Sprite):
     def __init__(self, game, x, y):
         super().__init__()
         self.game = game
-        # Загрузка спрайт-листа и настройка анимации
-        # Для простоты, пока что используем один статичный спрайт
-        # В будущем здесь будет логика нарезки спрайт-листа
-        self.image = pg.image.load(f'assets/graphics/player/{PLAYER_IMG}').convert_alpha()
-        self.image = pg.transform.scale(self.image.subsurface((0, 0, 64, 64)), (TILE_SIZE, TILE_SIZE))
+        self.groups = self.game.all_sprites, self.game.player_group
+        pg.sprite.Sprite.__init__(self, self.groups)
+
+        self.animations = self._load_animations()
         
+        self.status = 'idle'
+        self.direction = 'up'
+        self.frame_index = 0
+        self.animation_speed = 8
+        self.last_update_time = pg.time.get_ticks()
+
+        self.image = self.animations[self.direction][self.status][self.frame_index]
         self.rect = self.image.get_rect()
+        
         self.pos = pg.math.Vector2(x, y)
         self.vel = pg.math.Vector2(0, 0)
-        self.rect.center = self.pos
+        
+        self.hitbox = pg.Rect(0, 0, TILE_SIZE * 0.6, TILE_SIZE * 0.6) # Сделал хитбокс чуть меньше для удобства
+        self.hitbox.center = self.pos
+        self.rect.center = self.hitbox.center
+
+
+    def _load_animations(self):
+        spritesheet = pg.image.load('assets/graphics/player/player_spritesheet.png').convert_alpha()
+        frame_width = spritesheet.get_width() // 3
+        frame_height = spritesheet.get_height()
+
+        idle_up_frames = [spritesheet.subsurface((0, 0, frame_width, frame_height))]
+        walk_up_frames = [
+            spritesheet.subsurface((frame_width, 0, frame_width, frame_height)),
+            spritesheet.subsurface((frame_width * 2, 0, frame_width, frame_height))
+        ]
+
+        animations = {}
+        directions = {
+            'up': 0, 'up-right': -45, 'right': -90, 'down-right': -135,
+            'down': 180, 'down-left': 135, 'left': 90, 'up-left': 45
+        }
+        
+        for direction, angle in directions.items():
+            animations[direction] = {'idle': [], 'walk': []}
+            is_diagonal = '-' in direction
+            target_size = TILE_SIZE
+            if is_diagonal:
+                target_size = int(TILE_SIZE * DIAGONAL_SCALE_FACTOR)
+
+            for frame in idle_up_frames:
+                rotated_frame = pg.transform.rotate(frame, angle)
+                scaled_frame = pg.transform.scale(rotated_frame, (target_size, target_size))
+                animations[direction]['idle'].append(scaled_frame)
+            
+            for frame in walk_up_frames:
+                rotated_frame = pg.transform.rotate(frame, angle)
+                scaled_frame = pg.transform.scale(rotated_frame, (target_size, target_size))
+                animations[direction]['walk'].append(scaled_frame)
+        
+        return animations
+
+    def _get_status_and_direction(self):
+        # Логика остается прежней
+        if self.vel.magnitude() == 0:
+            self.status = 'idle'
+        else:
+            self.status = 'walk'
+
+        if self.vel.magnitude() > 0:
+            # Сбрасываем направление, если нет движения по Y, чтобы 'right'/'left' работали
+            if self.vel.y == 0:
+                self.direction = ''
+
+            if self.vel.y < 0:
+                self.direction = 'up'
+            elif self.vel.y > 0:
+                self.direction = 'down'
+            
+            if self.vel.x > 0:
+                if self.direction == 'up': self.direction = 'up-right'
+                elif self.direction == 'down': self.direction = 'down-right'
+                else: self.direction = 'right'
+            elif self.vel.x < 0:
+                if self.direction == 'up': self.direction = 'up-left'
+                elif self.direction == 'down': self.direction = 'down-left'
+                else: self.direction = 'left'
+
+    def _animate(self):
+        # Логика остается прежней
+        animation_frames = self.animations[self.direction][self.status]
+        
+        now = pg.time.get_ticks()
+        if now - self.last_update_time > 1000 / self.animation_speed:
+            self.last_update_time = now
+            self.frame_index = (self.frame_index + 1) % len(animation_frames)
+            self.image = animation_frames[self.frame_index]
+            self.rect = self.image.get_rect(center = self.hitbox.center)
 
     def get_keys(self):
+        # Логика остается прежней
         self.vel = pg.math.Vector2(0, 0)
         keys = pg.key.get_pressed()
         if keys[pg.K_LEFT] or keys[pg.K_a]:
@@ -28,36 +115,46 @@ class Player(pg.sprite.Sprite):
         if keys[pg.K_DOWN] or keys[pg.K_s]:
             self.vel.y = 1
             
-        # Нормализуем вектор, чтобы по диагонали скорость не была выше
         if self.vel.magnitude() > 0:
             self.vel = self.vel.normalize()
 
-    def collide_with_walls(self, dir):
-        if dir == 'x':
-            hits = pg.sprite.spritecollide(self, self.game.walls, False)
-            if hits:
-                if self.vel.x > 0: # Двигаемся вправо
-                    self.pos.x = hits[0].rect.left - self.rect.width / 2
-                if self.vel.x < 0: # Двигаемся влево
-                    self.pos.x = hits[0].rect.right + self.rect.width / 2
-                self.vel.x = 0
-                self.rect.centerx = self.pos.x
-        if dir == 'y':
-            hits = pg.sprite.spritecollide(self, self.game.walls, False)
-            if hits:
-                if self.vel.y > 0: # Двигаемся вниз
-                    self.pos.y = hits[0].rect.top - self.rect.height / 2
-                if self.vel.y < 0: # Двигаемся вверх
-                    self.pos.y = hits[0].rect.bottom + self.rect.height / 2
-                self.vel.y = 0
-                self.rect.centery = self.pos.y
+    # --- ЗНАЧИТЕЛЬНОЕ ИЗМЕНЕНИЕ: Новая функция коллизий ---
+    def check_collisions(self):
+        # Двигаем по X
+        self.pos.x += self.vel.x * PLAYER_SPEED * self.game.dt
+        self.hitbox.centerx = round(self.pos.x)
+        
+        # Проверяем столкновения по X
+        colliding_walls = pg.sprite.spritecollide(self, self.game.walls, False, lambda player, wall: player.hitbox.colliderect(wall.rect))
+        if colliding_walls:
+            wall = colliding_walls[0] # Берем первую стену, с которой столкнулись
+            if self.vel.x > 0: # Шли вправо
+                self.hitbox.right = wall.rect.left
+            if self.vel.x < 0: # Шли влево
+                self.hitbox.left = wall.rect.right
+            self.pos.x = self.hitbox.centerx # Синхронизируем pos после коррекции
+
+        # Двигаем по Y
+        self.pos.y += self.vel.y * PLAYER_SPEED * self.game.dt
+        self.hitbox.centery = round(self.pos.y)
+
+        # Проверяем столкновения по Y
+        colliding_walls = pg.sprite.spritecollide(self, self.game.walls, False, lambda player, wall: player.hitbox.colliderect(wall.rect))
+        if colliding_walls:
+            wall = colliding_walls[0]
+            if self.vel.y > 0: # Шли вниз
+                self.hitbox.bottom = wall.rect.top
+            if self.vel.y < 0: # Шли вверх
+                self.hitbox.top = wall.rect.bottom
+            self.pos.y = self.hitbox.centery # Синхронизируем pos после коррекции
 
     def update(self):
         self.get_keys()
-        # Движение с учетом времени (delta time) для независимости от FPS
-        self.pos += self.vel * PLAYER_SPEED * self.game.dt
+        self._get_status_and_direction()
         
-        self.rect.centerx = self.pos.x
-        self.collide_with_walls('x')
-        self.rect.centery = self.pos.y
-        self.collide_with_walls('y')
+        # --- ИЗМЕНЕНИЕ: Всю логику движения и коллизий переносим в одну функцию ---
+        self.check_collisions()
+        
+        # Анимация и позиция отрисовки (rect) обновляются в самом конце
+        self._animate()
+        self.rect.center = self.hitbox.center
