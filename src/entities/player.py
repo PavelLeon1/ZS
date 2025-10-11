@@ -10,6 +10,13 @@ class Player(pg.sprite.Sprite):
         self.groups = self.game.all_sprites, self.game.player_group
         pg.sprite.Sprite.__init__(self, self.groups)
 
+        # --- НОВОЕ: Инициализация инвентаря ---
+        self.inventory = {
+            'branch': 0,
+            'can': 0,
+            'metal': 0
+        }
+
         self.animations = self._load_animations()
         
         self.status = 'idle'
@@ -158,3 +165,11 @@ class Player(pg.sprite.Sprite):
         # Анимация и позиция отрисовки (rect) обновляются в самом конце
         self._animate()
         self.rect.center = self.hitbox.center
+    
+    # --- НОВЫЙ МЕТОД: Добавление предмета в инвентарь ---
+    def add_to_inventory(self, item_type):
+        if item_type in self.inventory:
+            self.inventory[item_type] += 1
+            print(f"Подобрано: {item_type}. Всего в инвентаре: {self.inventory}")
+        else:
+            print(f"Попытка подобрать неизвестный предмет: {item_type}")
