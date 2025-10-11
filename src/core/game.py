@@ -137,10 +137,6 @@ class Game:
         self.all_sprites.update()
         self.camera.update(self.player)
 
-        # --- НОВОЕ: Проверка подбора предметов ---
-        hits = pg.sprite.spritecollide(self.player, self.items, True, lambda player, item: player.hitbox.colliderect(item.rect))
-        for item in hits:
-            self.player.add_to_inventory(item.item_type)
 
     def draw(self):
         self.screen.fill(BLACK)
@@ -162,3 +158,6 @@ class Game:
             if event.type == pg.KEYDOWN:
                 if event.key == pg.K_ESCAPE:
                     self.quit()
+                # --- НОВОЕ: Обработка нажатия клавиши F ---
+                if event.key == pg.K_f:
+                    self.player.try_pickup_item()

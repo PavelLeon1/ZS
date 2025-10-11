@@ -155,21 +155,39 @@ class Player(pg.sprite.Sprite):
                 self.hitbox.top = wall.rect.bottom
             self.pos.y = self.hitbox.centery # Синхронизируем pos после коррекции
 
+    # --- НОВЫЙ МЕТОД: Попытка подобрать предмет ---
+    def try_pickup_item(self):
+        # Ищем все предметы, с которыми соприкасается хитбокс игрока
+        hits = pg.sprite.spritecollide(self, self.game.items, False, lambda player, item: player.hitbox.colliderect(item.rect))
+        if hits:
+            # Берем первый предмет из списка столкновений
+            closest_item = hits[0] 
+            
+            # Пытаемся добавить предмет в инвентарь
+            if self.add_to_inventory(closest_item.item_type):
+                # Если добавление прошло успешно, удаляем предмет с карты
+                closest_item.kill()
+
     def update(self):
         self.get_keys()
         self._get_status_and_direction()
         
-        # --- ИЗМЕНЕНИЕ: Всю логику движения и коллизий переносим в одну функцию ---
         self.check_collisions()
         
-        # Анимация и позиция отрисовки (rect) обновляются в самом конце
         self._animate()
         self.rect.center = self.hitbox.center
     
-    # --- НОВЫЙ МЕТОД: Добавление предмета в инвентарь ---
+    # --- ИЗМЕНЕНИЕ: Метод теперь возвращает True/False и проверяет лимит ---
     def add_to_inventory(self, item_type):
         if item_type in self.inventory:
-            self.inventory[item_type] += 1
-            print(f"Подобрано: {item_type}. Всего в инвентаре: {self.inventory}")
+            # Проверяем, не переполнен ли стак
+            if self.inventory[item_type] < MAX_ITEM_STACK:
+                self.inventory[item_type] += 1
+                print(f"Подобрано: {item_type}. Всего в инвентаре: {self.inventory}")
+                return True # Предмет успешно подобран
+            else:
+                print(f"Не удалось подобрать {item_type}. Инвентарь полон.")
+                return False # Не удалось подобрать
         else:
             print(f"Попытка подобрать неизвестный предмет: {item_type}")
+            return False

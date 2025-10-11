@@ -25,3 +25,4 @@ ITEM_IMAGES = {
     'metal': 'item_metal.png'
 }
 ITEM_SPAWN_COUNT = 20 # Сколько предметов каждого типа сгенерировать
+MAX_ITEM_STACK = 10 # Макс. кол-во одного типа предмета в инвентаре
