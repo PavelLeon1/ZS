@@ -6,6 +6,7 @@ from src.core.settings import *
 from src.entities.player import Player
 from src.entities.item import Item
 from src.core.camera import Camera
+from src.ui.inventory_ui import InventoryUI
 import os 
 import random
 
@@ -120,6 +121,8 @@ class Game:
         # --- ИЗМЕНЕНИЕ: all_sprites теперь включает только объекты, игрок добавляется сам ---
         self.all_sprites.add(self.objects)  
         self.camera = Camera(self.map_width, self.map_height)
+        # --- 2. Создаем экземпляр UI после создания игрока ---
+        self.inventory_ui = InventoryUI(self)
 
     def run(self):
         self.playing = True
@@ -149,6 +152,9 @@ class Game:
         for sprite in sorted(self.all_sprites, key=lambda s: s.rect.centery):
             self.screen.blit(sprite.image, self.camera.apply(sprite))
 
+        # --- 3. Рисуем UI поверх всего остального ---
+        self.inventory_ui.draw()
+        
         pg.display.flip()
 
     def events(self):
