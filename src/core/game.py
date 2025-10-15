@@ -6,6 +6,7 @@ from src.core.settings import *
 from src.entities.player import Player
 from src.core.camera import Camera
 from src.ui.inventory_ui import InventoryUI
+from src.ui.crafting_menu_ui import CraftingMenuUI
 from src.sprites.world_sprites import Tile, Wall, CraftingStation
 from src.sprites.item import Item
 import os 
@@ -21,6 +22,7 @@ class Game:
         self.clock = pg.time.Clock()
         self.dt = 0 
         self.spawnable_tiles = []
+        self.game_state = 'playing' # <-- Новое состояние игры
         self.load_data()
 
     def load_data(self):
@@ -120,6 +122,16 @@ class Game:
         self.all_sprites.add(self.objects)  
         self.camera = Camera(self.map_width, self.map_height)
         self.inventory_ui = InventoryUI(self)
+        self.crafting_menu_ui = CraftingMenuUI(self) # <-- Создаем меню крафта
+
+    def toggle_crafting_menu(self, station_type=None):
+        if self.game_state == 'playing':
+            if station_type:
+                self.game_state = 'crafting'
+                self.crafting_menu_ui.show(station_type)
+        elif self.game_state == 'crafting':
+            self.game_state = 'playing'
+            self.crafting_menu_ui.hide()
 
     def run(self):
         self.playing = True
@@ -134,8 +146,10 @@ class Game:
         sys.exit()
 
     def update(self):
-        self.all_sprites.update()
-        self.camera.update(self.player)
+        # --- ИЗМЕНЕНИЕ: Обновляем мир, только если мы в режиме игры ---
+        if self.game_state == 'playing':
+            self.all_sprites.update()
+            self.camera.update(self.player)
 
 
     def draw(self):
@@ -149,13 +163,21 @@ class Game:
 
         # --- 3. Рисуем UI поверх всего остального ---
         self.inventory_ui.draw()
+
+        # --- НОВОЕ: Рисуем меню крафта, если оно активно ---
+        if self.game_state == 'crafting':
+            self.crafting_menu_ui.draw()
         
         pg.display.flip()
 
     def events(self):
         for event in pg.event.get():
             if event.type == pg.QUIT:
-                self.quit()
+                self.quit()  
+            # --- ИЗМЕНЕНИЕ: Передаем управление вводом в меню крафта, если оно открыто ---
+            if self.game_state == 'crafting':
+                self.crafting_menu_ui.handle_input(event)
+                continue # Не обрабатываем другие нажатия, пока открыто меню
             if event.type == pg.KEYDOWN:
                 if event.key == pg.K_ESCAPE:
                     self.quit()
@@ -164,4 +186,4 @@ class Game:
                 if event.key == pg.K_e:
                     self.player.interact()
                 if event.key == pg.K_c:
-                    self.player.craft_menu('hands')
+                    self.toggle_crafting_menu('hands') # Открываем меню "ручного" крафта

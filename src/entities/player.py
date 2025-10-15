@@ -12,8 +12,11 @@ class Player(pg.sprite.Sprite):
 
         # --- ИЗМЕНЕНИЕ: Расширяем инвентарь новыми предметами ---
         self.inventory = {
+            # Ресурсы
             'branch': 0, 'can': 0, 'metal': 0, 'cloth': 0,
-            'spear': 0, 'torch': 0
+            'stone': 0, 'fiber': 0,
+            # Инструменты
+            'spear': 0, 'torch': 0, 'axe': 0, 'shank': 0
         }
 
         self.animations = self._load_animations()
@@ -197,62 +200,34 @@ class Player(pg.sprite.Sprite):
             return False
         
     def interact(self):
-        # --- ИЗМЕНЕНИЕ: Используем interaction_rect для проверки ---
-        # Мы больше не используем spritecollide, а проверяем вручную для большей гибкости
-        
-        interaction_target = None
-        for station in self.game.crafting_stations:
-            if self.interaction_rect.colliderect(station.rect):
-                interaction_target = station
-                break # Нашли первый объект для взаимодействия
-
-        if interaction_target:
-            print(f"Взаимодействие с верстаком типа: {interaction_target.type}")
-            self.craft_menu(interaction_target.type)
+        hits = pg.sprite.spritecollide(self, self.game.crafting_stations, False, lambda p, s: p.interaction_rect.colliderect(s.rect))
+        if hits:
+            station = hits[0]
+            self.game.toggle_crafting_menu(station.type) # Передаем управление в Game
         else:
             print("Не с чем взаимодействовать.")
-    # --- НОВЫЙ МЕТОД: Открытие меню крафта (пока в консоли) ---
-    def craft_menu(self, station_type):
-        print(f"\n--- Меню крафта ({station_type}) ---")
-        available_recipes = []
-        for recipe_name, recipe_data in CRAFTING_RECIPES.items():
-            if recipe_data['station'] == station_type:
-                # Проверяем, хватает ли ресурсов
-                can_craft = True
-                for item, count in recipe_data['ingredients'].items():
-                    if self.inventory.get(item, 0) < count:
-                        can_craft = False
-                        break
-                
-                print(f"Рецепт: {recipe_name.upper()} | Можно скрафтить: {'Да' if can_craft else 'Нет (не хватает ресурсов)'}")
-                if can_craft:
-                    available_recipes.append(recipe_name)
-        
-        # --- ВРЕМЕННО: Автоматически крафтим первый доступный предмет ---
-        if available_recipes:
-            self.craft_item(available_recipes[0])
 
-    # --- НОВЫЙ МЕТОД: Сам процесс крафта ---
     def craft_item(self, recipe_name):
         if recipe_name in CRAFTING_RECIPES:
             recipe = CRAFTING_RECIPES[recipe_name]
             
-            # Проверяем ресурсы еще раз (на всякий случай)
-            can_craft = True
-            for item, count in recipe['ingredients'].items():
-                if self.inventory.get(item, 0) < count:
-                    can_craft = False
-                    break
+            # Проверяем, есть ли у нас достаточно ингредиентов
+            can_craft = all(self.inventory.get(item, 0) >= count for item, count in recipe['ingredients'].items())
             
             if can_craft:
-                # Забираем ингредиенты
-                for item, count in recipe['ingredients'].items():
-                    self.inventory[item] -= count
-                
-                # Добавляем результат
-                self.inventory[recipe_name] += recipe['result_count']
-                print(f"--- Создан предмет: {recipe_name.upper()} ---")
-                print(f"Текущий инвентарь: {self.inventory}")
+                # --- ИСПРАВЛЕНИЕ: Проверяем, есть ли место для нового предмета ---
+                if self.inventory[recipe_name] + recipe['result_count'] <= MAX_ITEM_STACK:
+                    # Забираем ингредиенты
+                    for item, count in recipe['ingredients'].items():
+                        self.inventory[item] -= count
+                    
+                    # --- ИСПРАВЛЕНИЕ: Правильно добавляем результирующий предмет ---
+                    # Имя результирующего предмета - это и есть recipe_name
+                    self.inventory[recipe_name] += recipe['result_count']
+                    print(f"--- Создан предмет: {recipe_name.upper()} ---")
+                    print(f"Текущий инвентарь: {self.inventory}")
+                else:
+                    print(f"Не удалось создать {recipe_name}: нет места в инвентаре.")
             else:
                 print(f"Не удалось создать {recipe_name}: не хватает ресурсов.")
         else:

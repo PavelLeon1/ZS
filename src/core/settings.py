@@ -49,15 +49,29 @@ CRAFTING_RECIPES = {
         'result_count': 1
     },
     # --- Крафт на верстаке ---
-    # 'stone_axe': {
-    #     'ingredients': {'branch': 2, 'stone': 1, 'fiber': 1},
-    #     'station': 'workbench'
-    # }
-    # (добавим больше рецептов позже)
+    'axe': {
+        'ingredients': {'branch': 2, 'stone': 1, 'fiber': 1},
+        'station': 'workbench', 
+        'result_count': 1
+    },
+    'shank': {
+        'ingredients': {'metal': 1, 'cloth': 1},
+        'station': 'workbench', 
+        'result_count': 1
+    }
 }
+INVENTORY_RESOURCES = ['branch', 'can', 'metal', 'cloth', 'stone', 'fiber']
+INVENTORY_TOOLS = ['spear', 'torch', 'axe', 'shank']
+
 ITEM_SPAWN_COUNT = 20 # Сколько предметов каждого типа сгенерировать
 MAX_ITEM_STACK = 10 # Макс. кол-во одного типа предмета в инвентаре
 INVENTORY_SLOT_SIZE = 60 # Размер одного слота в пикселях
 INVENTORY_PADDING = 10   # Отступ между слотами и от края экрана
 UI_FONT = 'VyazPixel.ttf' # Имя файла вашего шрифта в папке assets/fonts/
 UI_FONT_SIZE = 18
+
+# --- НОВОЕ: Настройки меню крафта ---
+CRAFTING_MENU_WIDTH = 400
+CRAFTING_MENU_HEIGHT = 500
+CRAFTING_FONT_SIZE = 16
+CRAFTING_TITLE_FONT_SIZE = 24
