@@ -6,7 +6,7 @@ from src.core.settings import *
 from src.entities.player import Player
 from src.core.camera import Camera
 from src.ui.inventory_ui import InventoryUI
-from src.sprites.world_sprites import Tile, Wall
+from src.sprites.world_sprites import Tile, Wall, CraftingStation
 from src.sprites.item import Item
 import os 
 import random
@@ -36,19 +36,24 @@ class Game:
         self.asphalt_img = pg.image.load('assets/graphics/tiles/tile_asphalt.png').convert_alpha()
         self.bench_img = pg.image.load('assets/graphics/objects/obj_bench.png').convert_alpha()
         self.mutant_plant_img = pg.image.load('assets/graphics/objects/obj_mutant_plant.png').convert_alpha()
+        self.workbench_img = pg.image.load('assets/graphics/objects/obj_workbench.png').convert_alpha() #<-- Загружаем картинку верстака
         
-        # --- НОВОЕ: Загрузка изображений предметов ---
+        # Загрузка изображений предметов
         self.item_images = {}
         for item_name, file_name in ITEM_IMAGES.items():
             path = os.path.join('assets', 'graphics', 'items', file_name)
-            image = pg.image.load(path).convert_alpha()
-            self.item_images[item_name] = pg.transform.scale(image, (TILE_SIZE // 2, TILE_SIZE // 2))
+            try:
+                image = pg.image.load(path).convert_alpha()
+                self.item_images[item_name] = pg.transform.scale(image, (TILE_SIZE // 2, TILE_SIZE // 2))
+            except pg.error:
+                print(f"Warning: Could not load image for item '{item_name}' at path: {path}")
 
         # Масштабирование
         self.grass_img = pg.transform.scale(self.grass_img, (TILE_SIZE, TILE_SIZE))
         self.asphalt_img = pg.transform.scale(self.asphalt_img, (TILE_SIZE, TILE_SIZE))
         self.bench_img = pg.transform.scale(self.bench_img, (TILE_SIZE * 2, TILE_SIZE))
         self.mutant_plant_img = pg.transform.scale(self.mutant_plant_img, (TILE_SIZE * 2, TILE_SIZE * 2))
+        self.workbench_img = pg.transform.scale(self.workbench_img, (TILE_SIZE * 2, TILE_SIZE))
 
         # Вычисляем размеры мира
         self.map_width = len(self.map_data[0]) * TILE_SIZE
@@ -62,6 +67,7 @@ class Game:
         self.objects = pg.sprite.Group()
         self.player_group = pg.sprite.Group()
         self.items = pg.sprite.Group()
+        self.crafting_stations = pg.sprite.Group()
 
         self.spawnable_tiles.clear()
 
@@ -91,17 +97,24 @@ class Game:
                     plant = Wall(self.mutant_plant_img, x, y)
                     self.walls.add(plant)
                     self.objects.add(plant)
+                elif tile_char == 'W':
+                    station = CraftingStation(self.workbench_img, x, y)
+                    self.all_sprites.add(station) # Добавляем в общую группу для отрисовки
+                    self.walls.add(station)      # Верстак тоже будет стеной
+                    self.crafting_stations.add(station)
                 elif tile_char == 'P':
                     self.player = Player(self, x + TILE_SIZE/2, y + TILE_SIZE/2)
 
-        # Генерация предметов
-        for item_type in ITEM_IMAGES.keys():
+         # --- ИЗМЕНЕНИЕ: Спавним только предметы из списка WORLD_SPAWN_ITEMS ---
+        for item_type in WORLD_SPAWN_ITEMS:
             for _ in range(ITEM_SPAWN_COUNT):
                 pos_tuple = random.choice(self.spawnable_tiles)
                 item_pos = pg.math.Vector2(pos_tuple) + pg.math.Vector2(TILE_SIZE / 2, TILE_SIZE / 2)
-                item = Item(item_type, item_pos, self.item_images[item_type])
-                self.all_sprites.add(item)
-                self.items.add(item)
+                
+                if item_type in self.item_images:
+                    item = Item(item_type, item_pos, self.item_images[item_type])
+                    self.all_sprites.add(item)
+                    self.items.add(item)
         
         # Добавляем объекты в общую группу для отрисовки
         self.all_sprites.add(self.objects)  
@@ -148,3 +161,7 @@ class Game:
                     self.quit()
                 if event.key == pg.K_f:
                     self.player.try_pickup_item()
+                if event.key == pg.K_e:
+                    self.player.interact()
+                if event.key == pg.K_c:
+                    self.player.craft_menu('hands')

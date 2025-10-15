@@ -21,9 +21,39 @@ DIAGONAL_SCALE_FACTOR = 1.35
 
 # Настройки предметов 
 ITEM_IMAGES = {
+    # Ресурсы
     'branch': 'item_branch.png',
     'can': 'item_can.png',
-    'metal': 'item_metal.png'
+    'metal': 'item_metal.png',
+    'cloth': 'item_cloth.png',
+    # Будущие ресурсы
+    'stone': 'item_stone.png',
+    'fiber': 'item_fiber.png',
+    # Скрафченные предметы
+    'spear': 'item_spear.png',
+    'torch': 'item_torch.png',
+    'axe': 'item_axe.png',
+    'shank': 'item_shank.png'
+}
+WORLD_SPAWN_ITEMS = ['branch', 'can', 'metal', 'cloth', 'stone']
+CRAFTING_RECIPES = {
+    # --- Полевой крафт (руками) ---
+    'spear': {
+        'ingredients': {'branch': 2},
+        'station': 'hands',
+        'result_count': 1
+    },
+    'torch': {
+        'ingredients': {'branch': 1, 'cloth': 1},
+        'station': 'hands',
+        'result_count': 1
+    },
+    # --- Крафт на верстаке ---
+    # 'stone_axe': {
+    #     'ingredients': {'branch': 2, 'stone': 1, 'fiber': 1},
+    #     'station': 'workbench'
+    # }
+    # (добавим больше рецептов позже)
 }
 ITEM_SPAWN_COUNT = 20 # Сколько предметов каждого типа сгенерировать
 MAX_ITEM_STACK = 10 # Макс. кол-во одного типа предмета в инвентаре

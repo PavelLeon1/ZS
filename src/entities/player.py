@@ -10,11 +10,10 @@ class Player(pg.sprite.Sprite):
         self.groups = self.game.all_sprites, self.game.player_group
         pg.sprite.Sprite.__init__(self, self.groups)
 
-        # --- НОВОЕ: Инициализация инвентаря ---
+        # --- ИЗМЕНЕНИЕ: Расширяем инвентарь новыми предметами ---
         self.inventory = {
-            'branch': 0,
-            'can': 0,
-            'metal': 0
+            'branch': 0, 'can': 0, 'metal': 0, 'cloth': 0,
+            'spear': 0, 'torch': 0
         }
 
         self.animations = self._load_animations()
@@ -35,6 +34,8 @@ class Player(pg.sprite.Sprite):
         self.hitbox.center = self.pos
         self.rect.center = self.hitbox.center
 
+        self.interaction_rect = self.hitbox.inflate(20, 20) 
+        self.rect.center = self.hitbox.center
 
     def _load_animations(self):
         spritesheet = pg.image.load('assets/graphics/player/player_spritesheet.png').convert_alpha()
@@ -174,6 +175,9 @@ class Player(pg.sprite.Sprite):
         
         self.check_collisions()
         
+        # --- НОВОЕ: Обновляем позицию зоны взаимодействия вместе с игроком ---
+        self.interaction_rect.center = self.hitbox.center
+
         self._animate()
         self.rect.center = self.hitbox.center
     
@@ -191,3 +195,65 @@ class Player(pg.sprite.Sprite):
         else:
             print(f"Попытка подобрать неизвестный предмет: {item_type}")
             return False
+        
+    def interact(self):
+        # --- ИЗМЕНЕНИЕ: Используем interaction_rect для проверки ---
+        # Мы больше не используем spritecollide, а проверяем вручную для большей гибкости
+        
+        interaction_target = None
+        for station in self.game.crafting_stations:
+            if self.interaction_rect.colliderect(station.rect):
+                interaction_target = station
+                break # Нашли первый объект для взаимодействия
+
+        if interaction_target:
+            print(f"Взаимодействие с верстаком типа: {interaction_target.type}")
+            self.craft_menu(interaction_target.type)
+        else:
+            print("Не с чем взаимодействовать.")
+    # --- НОВЫЙ МЕТОД: Открытие меню крафта (пока в консоли) ---
+    def craft_menu(self, station_type):
+        print(f"\n--- Меню крафта ({station_type}) ---")
+        available_recipes = []
+        for recipe_name, recipe_data in CRAFTING_RECIPES.items():
+            if recipe_data['station'] == station_type:
+                # Проверяем, хватает ли ресурсов
+                can_craft = True
+                for item, count in recipe_data['ingredients'].items():
+                    if self.inventory.get(item, 0) < count:
+                        can_craft = False
+                        break
+                
+                print(f"Рецепт: {recipe_name.upper()} | Можно скрафтить: {'Да' if can_craft else 'Нет (не хватает ресурсов)'}")
+                if can_craft:
+                    available_recipes.append(recipe_name)
+        
+        # --- ВРЕМЕННО: Автоматически крафтим первый доступный предмет ---
+        if available_recipes:
+            self.craft_item(available_recipes[0])
+
+    # --- НОВЫЙ МЕТОД: Сам процесс крафта ---
+    def craft_item(self, recipe_name):
+        if recipe_name in CRAFTING_RECIPES:
+            recipe = CRAFTING_RECIPES[recipe_name]
+            
+            # Проверяем ресурсы еще раз (на всякий случай)
+            can_craft = True
+            for item, count in recipe['ingredients'].items():
+                if self.inventory.get(item, 0) < count:
+                    can_craft = False
+                    break
+            
+            if can_craft:
+                # Забираем ингредиенты
+                for item, count in recipe['ingredients'].items():
+                    self.inventory[item] -= count
+                
+                # Добавляем результат
+                self.inventory[recipe_name] += recipe['result_count']
+                print(f"--- Создан предмет: {recipe_name.upper()} ---")
+                print(f"Текущий инвентарь: {self.inventory}")
+            else:
+                print(f"Не удалось создать {recipe_name}: не хватает ресурсов.")
+        else:
+            print(f"Неизвестный рецепт: {recipe_name}")
