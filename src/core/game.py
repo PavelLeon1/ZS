@@ -23,6 +23,7 @@ class Game:
         self.dt = 0 
         self.spawnable_tiles = []
         self.game_state = 'playing' # <-- Новое состояние игры
+        self.last_item_spawn_time = 0 # --- НОВОЕ: Таймер для спавна предметов ---
         self.load_data()
 
     def load_data(self):
@@ -33,12 +34,17 @@ class Game:
             for line in f:
                 self.map_data.append(line.strip())
 
+        # --- НОВОЕ: Подготавливаем списки для random.choices ---
+        # Мы делаем это один раз при загрузке для эффективности
+        self.spawnable_item_types = list(WORLD_SPAWN_WEIGHTS.keys())
+        self.spawnable_item_weights = list(WORLD_SPAWN_WEIGHTS.values())
+
         # Загрузка ассетов
         self.grass_img = pg.image.load('assets/graphics/tiles/tile_grass.png').convert_alpha()
         self.asphalt_img = pg.image.load('assets/graphics/tiles/tile_asphalt.png').convert_alpha()
         self.bench_img = pg.image.load('assets/graphics/objects/obj_bench.png').convert_alpha()
         self.mutant_plant_img = pg.image.load('assets/graphics/objects/obj_mutant_plant.png').convert_alpha()
-        self.workbench_img = pg.image.load('assets/graphics/objects/obj_workbench.png').convert_alpha() #<-- Загружаем картинку верстака
+        self.workbench_img = pg.image.load('assets/graphics/objects/obj_workbench.png').convert_alpha() 
         
         # Загрузка изображений предметов
         self.item_images = {}
@@ -107,22 +113,52 @@ class Game:
                 elif tile_char == 'P':
                     self.player = Player(self, x + TILE_SIZE/2, y + TILE_SIZE/2)
 
-         # --- ИЗМЕНЕНИЕ: Спавним только предметы из списка WORLD_SPAWN_ITEMS ---
-        for item_type in WORLD_SPAWN_ITEMS:
-            for _ in range(ITEM_SPAWN_COUNT):
-                pos_tuple = random.choice(self.spawnable_tiles)
-                item_pos = pg.math.Vector2(pos_tuple) + pg.math.Vector2(TILE_SIZE / 2, TILE_SIZE / 2)
-                
-                if item_type in self.item_images:
-                    item = Item(item_type, item_pos, self.item_images[item_type])
-                    self.all_sprites.add(item)
-                    self.items.add(item)
-        
-        # Добавляем объекты в общую группу для отрисовки
+         # --- НОВОЕ: Вызываем спавн один раз в начале, чтобы карта не была пустой ---
+        self.spawn_items(initial_spawn=True)
+
         self.all_sprites.add(self.objects)  
         self.camera = Camera(self.map_width, self.map_height)
         self.inventory_ui = InventoryUI(self)
-        self.crafting_menu_ui = CraftingMenuUI(self) # <-- Создаем меню крафта
+        self.crafting_menu_ui = CraftingMenuUI(self)
+
+    # --- НОВЫЙ МЕТОД: Логика спавна предметов ---
+    def spawn_items(self, initial_spawn=False):
+        now = pg.time.get_ticks()
+        if not initial_spawn and now - self.last_item_spawn_time < ITEM_SPAWN_INTERVAL:
+            return
+
+        if len(self.items) >= MAX_ITEMS_ON_MAP:
+            return
+
+        count = MAX_ITEMS_ON_MAP // 2 if initial_spawn else ITEM_SPAWN_BATCH_SIZE
+
+        for _ in range(count):
+            if len(self.items) >= MAX_ITEMS_ON_MAP:
+                break
+
+            # --- ИЗМЕНЕНИЕ: Выбираем случайный тип предмета С УЧЕТОМ ВЕСА ---
+            item_type = random.choices(self.spawnable_item_types, weights=self.spawnable_item_weights, k=1)[0]
+            
+            pos_tuple = random.choice(self.spawnable_tiles)
+            item_pos = pg.math.Vector2(pos_tuple) + pg.math.Vector2(TILE_SIZE / 2, TILE_SIZE / 2)
+            
+            if item_type in self.item_images:
+                item = Item(item_type, item_pos, self.item_images[item_type])
+                self.all_sprites.add(item)
+                self.items.add(item)
+        
+        self.last_item_spawn_time = now
+        if initial_spawn:
+            print(f"Initial spawn: {len(self.items)} items created.")
+        else:
+            print(f"Spawned a batch of items. Total items on map: {len(self.items)}")
+        
+        # Сбрасываем таймер
+        self.last_item_spawn_time = now
+        if initial_spawn:
+            print(f"Initial spawn: {len(self.items)} items created.")
+        else:
+            print(f"Spawned a batch of items. Total items on map: {len(self.items)}")
 
     def toggle_crafting_menu(self, station_type=None):
         if self.game_state == 'playing':
@@ -150,7 +186,7 @@ class Game:
         if self.game_state == 'playing':
             self.all_sprites.update()
             self.camera.update(self.player)
-
+            self.spawn_items()  # --- НОВОЕ: Вызываем проверку спавна в каждом кадре ---
 
     def draw(self):
         self.screen.fill(BLACK)

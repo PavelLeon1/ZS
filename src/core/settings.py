@@ -19,6 +19,10 @@ PLAYER_SPEED = 200.0
 PLAYER_IMG = 'player_spritesheet.png' 
 DIAGONAL_SCALE_FACTOR = 1.35
 
+ITEM_SPAWN_INTERVAL = 20000  # Интервал спавна в миллисекундах (10000 = 10 секунд)
+MAX_ITEMS_ON_MAP = 100      # Максимальное кол-во предметов на всей карте
+ITEM_SPAWN_BATCH_SIZE = 5  # Сколько предметов спавнить за раз
+
 # Настройки предметов 
 ITEM_IMAGES = {
     # Ресурсы
@@ -35,7 +39,16 @@ ITEM_IMAGES = {
     'axe': 'item_axe.png',
     'shank': 'item_shank.png'
 }
-WORLD_SPAWN_ITEMS = ['branch', 'can', 'metal', 'cloth', 'stone']
+# --- ИЗМЕНЕНИЕ: Группируем настройки спавна ---
+# Предметы, которые могут спавниться в мире, и их веса (чем больше, тем чаще)
+WORLD_SPAWN_WEIGHTS = {
+    'branch': 10,
+    'stone': 8,
+    'cloth': 5,
+    'can': 3,
+    'metal': 2,
+    'fiber': 4  # Добавим волокно с небольшим шансом
+}
 CRAFTING_RECIPES = {
     # --- Полевой крафт (руками) ---
     'spear': {
@@ -63,7 +76,6 @@ CRAFTING_RECIPES = {
 INVENTORY_RESOURCES = ['branch', 'can', 'metal', 'cloth', 'stone', 'fiber']
 INVENTORY_TOOLS = ['spear', 'torch', 'axe', 'shank']
 
-ITEM_SPAWN_COUNT = 20 # Сколько предметов каждого типа сгенерировать
 MAX_ITEM_STACK = 10 # Макс. кол-во одного типа предмета в инвентаре
 INVENTORY_SLOT_SIZE = 60 # Размер одного слота в пикселях
 INVENTORY_PADDING = 10   # Отступ между слотами и от края экрана
