@@ -4,28 +4,12 @@ import pygame as pg
 import sys
 from src.core.settings import *
 from src.entities.player import Player
-from src.entities.item import Item
 from src.core.camera import Camera
 from src.ui.inventory_ui import InventoryUI
+from src.sprites.world_sprites import Tile, Wall
+from src.sprites.item import Item
 import os 
 import random
-
-# --- Вспомогательные классы для объектов на карте ---
-class Tile(pg.sprite.Sprite):
-    def __init__(self, game, x, y, image):
-        # ИЗМЕНЕНИЕ: Убрали группу из конструктора, будем добавлять вручную
-        super().__init__()
-        self.image = image
-        self.rect = self.image.get_rect()
-        self.rect.topleft = (x, y)
-
-class Wall(pg.sprite.Sprite):
-    def __init__(self, game, x, y, image):
-        # ИЗМЕНЕНИЕ: Убрали группу из конструктора
-        super().__init__()
-        self.image = image
-        self.rect = self.image.get_rect()
-        self.rect.topleft = (x, y)
 
 # --- Основной класс игры ---
 class Game:
@@ -71,57 +55,57 @@ class Game:
         self.map_height = len(self.map_data) * TILE_SIZE
 
     def new(self):
-        # --- ИЗМЕНЕНИЕ: Создаем группы-слои ---
-        self.all_sprites = pg.sprite.Group() # Общая группа для обновления
-        self.tiles = pg.sprite.Group()       # Слой пола
-        self.walls = pg.sprite.Group()       # Группа для коллизий
-        self.objects = pg.sprite.Group()     # Слой объектов
-        self.player_group = pg.sprite.Group()# Слой игрока
-        self.items = pg.sprite.Group() # <-- Новая группа для предметов
+        # Создание групп
+        self.all_sprites = pg.sprite.Group()
+        self.tiles = pg.sprite.Group()
+        self.walls = pg.sprite.Group()
+        self.objects = pg.sprite.Group()
+        self.player_group = pg.sprite.Group()
+        self.items = pg.sprite.Group()
 
         self.spawnable_tiles.clear()
+
+        # Генерация мира
         for row, tiles_row in enumerate(self.map_data):
             for col, tile_char in enumerate(tiles_row):
                 x = col * TILE_SIZE
                 y = row * TILE_SIZE
                 
-                 # --- ИЗМЕНЕНИЕ: Запоминаем свободные тайлы ('0' и '1') ---
                 if tile_char in ['0', '1']:
                     self.spawnable_tiles.append((x, y))
 
-                # --- СЛОЙ 1: Пол ---
-                tile = Tile(self, x, y, self.grass_img)
+                tile = Tile(self.grass_img, x, y)
                 self.tiles.add(tile)
                 if tile_char == '1':
-                    tile = Tile(self, x, y, self.asphalt_img)
+                    tile = Tile(self.asphalt_img, x, y)
                     self.tiles.add(tile)
                 
-                # --- СЛОЙ 2: Объекты и стены ---
                 if tile_char == '#':
-                    wall = Wall(self, x, y, self.grass_img)
+                    wall = Wall(self.grass_img, x, y)
                     self.walls.add(wall)
                 elif tile_char == 'B':
-                    bench = Wall(self, x, y, self.bench_img)
+                    bench = Wall(self.bench_img, x, y)
                     self.walls.add(bench)
                     self.objects.add(bench)
                 elif tile_char == 'M':
-                    plant = Wall(self, x, y, self.mutant_plant_img)
+                    plant = Wall(self.mutant_plant_img, x, y)
                     self.walls.add(plant)
                     self.objects.add(plant)
                 elif tile_char == 'P':
                     self.player = Player(self, x + TILE_SIZE/2, y + TILE_SIZE/2)
-         # --- НОВОЕ: Спавним предметы на случайных свободных тайлах ---
+
+        # Генерация предметов
         for item_type in ITEM_IMAGES.keys():
             for _ in range(ITEM_SPAWN_COUNT):
-                # Выбираем случайную позицию из списка свободных тайлов
-                pos = random.choice(self.spawnable_tiles)
-                # Создаем смещение, чтобы предмет был в центре тайла
-                item_pos = pg.math.Vector2(pos) + pg.math.Vector2(TILE_SIZE / 2, TILE_SIZE / 2)
-                Item(self, item_pos, item_type)
-        # --- ИЗМЕНЕНИЕ: all_sprites теперь включает только объекты, игрок добавляется сам ---
+                pos_tuple = random.choice(self.spawnable_tiles)
+                item_pos = pg.math.Vector2(pos_tuple) + pg.math.Vector2(TILE_SIZE / 2, TILE_SIZE / 2)
+                item = Item(item_type, item_pos, self.item_images[item_type])
+                self.all_sprites.add(item)
+                self.items.add(item)
+        
+        # Добавляем объекты в общую группу для отрисовки
         self.all_sprites.add(self.objects)  
         self.camera = Camera(self.map_width, self.map_height)
-        # --- 2. Создаем экземпляр UI после создания игрока ---
         self.inventory_ui = InventoryUI(self)
 
     def run(self):
@@ -147,8 +131,6 @@ class Game:
         for sprite in self.tiles:
             self.screen.blit(sprite.image, self.camera.apply(sprite))
         
-        # --- ИЗМЕНЕНИЕ: Рисуем все спрайты из all_sprites, включая игрока.
-        # Для правильного наслоения, можно отсортировать спрайты по их Y-координате.
         for sprite in sorted(self.all_sprites, key=lambda s: s.rect.centery):
             self.screen.blit(sprite.image, self.camera.apply(sprite))
 
@@ -164,6 +146,5 @@ class Game:
             if event.type == pg.KEYDOWN:
                 if event.key == pg.K_ESCAPE:
                     self.quit()
-                # --- НОВОЕ: Обработка нажатия клавиши F ---
                 if event.key == pg.K_f:
                     self.player.try_pickup_item()
