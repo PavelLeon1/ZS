@@ -200,12 +200,37 @@ class Player(pg.sprite.Sprite):
             return False
         
     def interact(self):
-        hits = pg.sprite.spritecollide(self, self.game.crafting_stations, False, lambda p, s: p.interaction_rect.colliderect(s.rect))
-        if hits:
-            station = hits[0]
-            self.game.toggle_crafting_menu(station.type) # Передаем управление в Game
-        else:
-            print("Не с чем взаимодействовать.")
+        # --- ИЗМЕНЕНИЕ: Метод теперь проверяет и верстаки, и ресурсы ---
+
+        # 1. Проверяем, есть ли рядом верстак
+        station_hits = pg.sprite.spritecollide(self, self.game.crafting_stations, False, lambda p, s: p.interaction_rect.colliderect(s.rect))
+        if station_hits:
+            self.game.toggle_crafting_menu(station_hits[0].type)
+            return # Если нашли верстак, выходим, чтобы не рубить дерево одновременно
+
+        # 2. Если верстака нет, проверяем, есть ли рядом ресурс
+        node_hits = pg.sprite.spritecollide(self, self.game.resource_nodes, False, lambda p, n: p.interaction_rect.colliderect(n.rect))
+        if node_hits:
+            node = node_hits[0]
+            node_info = RESOURCE_NODES[node.obj_type]
+            required_tool = node_info['tool']
+
+            # Проверяем, есть ли у игрока нужный инструмент
+            if self.inventory.get(required_tool, 0) > 0:
+                print(f"Используем {required_tool} на {node.obj_type}...")
+                damage = node_info['damage_per_hit']
+                
+                # Если объект уничтожен, добавляем ресурсы
+                if node.take_damage(damage):
+                    print(f"{node.obj_type} уничтожен!")
+                    for item_name, count in node_info['drops'].items():
+                        for _ in range(count):
+                            self.add_to_inventory(item_name)
+            else:
+                print(f"Нужен инструмент: {required_tool}")
+            return
+
+        print("Не с чем взаимодействовать.")
 
     def craft_item(self, recipe_name):
         if recipe_name in CRAFTING_RECIPES:

@@ -87,3 +87,19 @@ CRAFTING_MENU_WIDTH = 400
 CRAFTING_MENU_HEIGHT = 500
 CRAFTING_FONT_SIZE = 16
 CRAFTING_TITLE_FONT_SIZE = 24
+
+# --- НОВОЕ: Настройки добываемых ресурсов ---
+RESOURCE_NODES = {
+    'tree': {
+        'tool': 'axe', # Необходимый инструмент
+        'drops': {'branch': 4}, # Что выпадает и сколько
+        'health': 100, # "Прочность" объекта
+        'damage_per_hit': 50 # Урон от правильного инструмента
+    },
+    'bush': {
+        'tool': 'shank',
+        'drops': {'fiber': 2},
+        'health': 50,
+        'damage_per_hit': 50
+    }
+}

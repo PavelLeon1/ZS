@@ -7,7 +7,7 @@ from src.entities.player import Player
 from src.core.camera import Camera
 from src.ui.inventory_ui import InventoryUI
 from src.ui.crafting_menu_ui import CraftingMenuUI
-from src.sprites.world_sprites import Tile, Wall, CraftingStation
+from src.sprites.world_sprites import *
 from src.sprites.item import Item
 import os 
 import random
@@ -45,6 +45,8 @@ class Game:
         self.bench_img = pg.image.load('assets/graphics/objects/obj_bench.png').convert_alpha()
         self.mutant_plant_img = pg.image.load('assets/graphics/objects/obj_mutant_plant.png').convert_alpha()
         self.workbench_img = pg.image.load('assets/graphics/objects/obj_workbench.png').convert_alpha() 
+        self.tree_img = pg.image.load('assets/graphics/objects/obj_tree.png').convert_alpha() # <-- Загружаем дерево
+        self.bush_img = pg.image.load('assets/graphics/objects/obj_bush.png').convert_alpha() # <-- Загружаем куст
         
         # Загрузка изображений предметов
         self.item_images = {}
@@ -62,6 +64,8 @@ class Game:
         self.bench_img = pg.transform.scale(self.bench_img, (TILE_SIZE * 2, TILE_SIZE))
         self.mutant_plant_img = pg.transform.scale(self.mutant_plant_img, (TILE_SIZE * 2, TILE_SIZE * 2))
         self.workbench_img = pg.transform.scale(self.workbench_img, (TILE_SIZE * 2, TILE_SIZE))
+        self.tree_img = pg.transform.scale(self.tree_img, (TILE_SIZE * 2, TILE_SIZE * 2)) # Дерево будет большим
+        self.bush_img = pg.transform.scale(self.bush_img, (TILE_SIZE, TILE_SIZE))
 
         # Вычисляем размеры мира
         self.map_width = len(self.map_data[0]) * TILE_SIZE
@@ -75,6 +79,7 @@ class Game:
         self.objects = pg.sprite.Group()
         self.player_group = pg.sprite.Group()
         self.items = pg.sprite.Group()
+        self.resource_nodes = pg.sprite.Group() # <-- Новая группа для добываемых объектов
         self.crafting_stations = pg.sprite.Group()
 
         self.spawnable_tiles.clear()
@@ -112,6 +117,15 @@ class Game:
                     self.crafting_stations.add(station)
                 elif tile_char == 'P':
                     self.player = Player(self, x + TILE_SIZE/2, y + TILE_SIZE/2)
+                elif tile_char == 'T': # Дерево
+                    tree = Tree(self.tree_img, x, y)
+                    self.walls.add(tree) # Деревья тоже будут стенами
+                    self.all_sprites.add(tree)
+                    self.resource_nodes.add(tree)
+                elif tile_char == 'S': # Куст (Shrub)
+                    bush = Bush(self.bush_img, x, y)
+                    self.all_sprites.add(bush)
+                    self.resource_nodes.add(bush)
 
          # --- НОВОЕ: Вызываем спавн один раз в начале, чтобы карта не была пустой ---
         self.spawn_items(initial_spawn=True)
