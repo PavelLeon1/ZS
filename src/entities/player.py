@@ -46,13 +46,11 @@ class Player(pg.sprite.Sprite):
         self.rect.center = self.hitbox.center
 
     def _load_animations(self):
-        # Путь проверь, чтобы совпадал с твоей структурой папок
         path = 'assets/graphics/player/player_spritesheet.png'
         try:
             spritesheet = pg.image.load(path).convert_alpha()
         except pg.error:
             print(f"ОШИБКА: Не найден файл спрайтов игрока по пути {path}")
-            # Создаем заглушку, если файл не найден
             spritesheet = pg.Surface((192, 64))
             spritesheet.fill(RED)
 

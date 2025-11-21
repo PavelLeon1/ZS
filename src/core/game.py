@@ -13,11 +13,6 @@ from src.sprites.item import Item
 class Game:
     def __init__(self):
         pg.init()
-        
-        # --- НАСТРОЙКА ЭКРАНА ---
-        # Используем SCALED один раз при запуске.
-        # Это заставит Pygame самого следить за масштабом и черными полосами.
-        # vsync=1 убирает разрывы картинки.
         self.screen = pg.display.set_mode((WIDTH, HEIGHT), pg.SCALED, vsync=1)
         
         pg.display.set_caption(TITLE)
@@ -45,12 +40,7 @@ class Game:
         self.load_data()
 
     def load_data(self):
-        self.map_data = []
-        map_path = os.path.join('maps', 'level1.txt')
-        with open(map_path, 'rt') as f:
-            for line in f:
-                self.map_data.append(line.strip())
-
+        
         self.spawnable_item_types = list(WORLD_SPAWN_WEIGHTS.keys())
         self.spawnable_item_weights = list(WORLD_SPAWN_WEIGHTS.values())
 
@@ -81,8 +71,69 @@ class Game:
         self.tree_img = pg.transform.scale(self.tree_img, (TILE_SIZE * 2, TILE_SIZE * 2)) 
         self.bush_img = pg.transform.scale(self.bush_img, (TILE_SIZE, TILE_SIZE))
 
-        self.map_width = len(self.map_data[0]) * TILE_SIZE
-        self.map_height = len(self.map_data) * TILE_SIZE
+    def generate_procedural_map(self):
+        width = MAP_WIDTH_TILES
+        height = MAP_HEIGHT_TILES
+        
+        # 1. Создаем пустое поле заполненное травой ('0')
+        grid = [['0' for _ in range(width)] for _ in range(height)]
+
+        # 2. Создаем границы ('#')
+        for x in range(width):
+            grid[0][x] = '#'
+            grid[height-1][x] = '#'
+        for y in range(height):
+            grid[y][0] = '#'
+            grid[y][width-1] = '#'
+
+        # 3. Генерация дорог (Асфальт '1') методом "Пьяницы" (Random Walker)
+        # Создаем несколько путей, чтобы карта была интересной
+        num_walkers = 5 # Количество "строителей дорог"
+        for _ in range(num_walkers):
+            cx, cy = random.randint(2, width-3), random.randint(2, height-3)
+            steps = 300 # Длина дороги
+            for _ in range(steps):
+                grid[cy][cx] = '1'
+                direction = random.choice([(0, 1), (0, -1), (1, 0), (-1, 0)])
+                nx, ny = cx + direction[0], cy + direction[1]
+                # Проверка, чтобы не выйти за границы (оставляем отступ в 1 клетку для стен)
+                if 1 < nx < width-1 and 1 < ny < height-1:
+                    cx, cy = nx, ny
+
+        # 4. Расстановка Игрока и Верстака
+        # Собираем все доступные клетки (трава или асфальт)
+        valid_spots = []
+        for y in range(1, height-1):
+            for x in range(1, width-1):
+                if grid[y][x] in ['0', '1']:
+                    valid_spots.append((x, y))
+        
+        # Ставим игрока
+        start_pos = random.choice(valid_spots)
+        grid[start_pos[1]][start_pos[0]] = 'P'
+        
+        # Ставим верстак (где-то в другом месте)
+        wb_pos = random.choice(valid_spots)
+        while wb_pos == start_pos: # Убедимся, что не на голове игрока
+            wb_pos = random.choice(valid_spots)
+        grid[wb_pos[1]][wb_pos[0]] = 'W'
+
+        # 5. Заполнение растительностью и декором
+        for y in range(1, height-1):
+            for x in range(1, width-1):
+                # Сажаем только на траве (и чтобы там не было игрока/верстака)
+                if grid[y][x] == '0': 
+                    roll = random.random()
+                    if roll < CHANCE_TREE:
+                        grid[y][x] = 'T'
+                    elif roll < CHANCE_TREE + CHANCE_BUSH:
+                        grid[y][x] = 'S'
+                    elif roll < CHANCE_TREE + CHANCE_BUSH + CHANCE_BENCH:
+                        grid[y][x] = 'B'
+                    elif roll < CHANCE_TREE + CHANCE_BUSH + CHANCE_BENCH + CHANCE_MUTANT:
+                        grid[y][x] = 'M'
+
+        return grid
 
     def new(self):
         self.all_sprites = pg.sprite.Group()
@@ -93,20 +144,35 @@ class Game:
         self.items = pg.sprite.Group()
         self.resource_nodes = pg.sprite.Group() 
         self.crafting_stations = pg.sprite.Group()
-
         self.spawnable_tiles.clear()
 
+        # --- ГЕНЕРИРУЕМ КАРТУ ---
+        self.map_data = self.generate_procedural_map()
+        
+        # Вычисляем размеры мира на основе сгенерированной карты
+        self.map_width = len(self.map_data[0]) * TILE_SIZE
+        self.map_height = len(self.map_data) * TILE_SIZE
+
+        # Парсим карту (тот же код, что и раньше)
         for row, tiles_row in enumerate(self.map_data):
             for col, tile_char in enumerate(tiles_row):
                 x = col * TILE_SIZE
                 y = row * TILE_SIZE
                 
+                # Запоминаем места спавна предметов
                 if tile_char in ['0', '1']: self.spawnable_tiles.append((x, y))
+                
+                # Создаем тайл пола
                 tile = Tile(self.grass_img, x, y)
                 self.tiles.add(tile)
+                if tile_char == '1' or tile_char == 'W': # Под верстаком тоже нужен асфальт или трава? Сделаем как было.
+                     pass # Если 1, то перерисуем ниже
+                
                 if tile_char == '1':
                     tile = Tile(self.asphalt_img, x, y)
                     self.tiles.add(tile)
+                
+                # Создаем объекты
                 if tile_char == '#':
                     wall = Wall(self.grass_img, x, y)
                     self.walls.add(wall)
@@ -119,11 +185,19 @@ class Game:
                     self.walls.add(plant)
                     self.objects.add(plant)
                 elif tile_char == 'W':
+                    # Рисуем пол под верстаком (пусть будет асфальт для красоты)
+                    tile = Tile(self.asphalt_img, x, y)
+                    self.tiles.add(tile)
+                    
                     station = CraftingStation(self.workbench_img, x, y)
                     self.all_sprites.add(station) 
                     self.walls.add(station)      
                     self.crafting_stations.add(station)
                 elif tile_char == 'P':
+                    # Пол под игроком
+                    if random.choice([True, False]): # 50/50 трава или асфальт, если спавн на стыке, но у нас 'P' заменяет тайл
+                         # В generate_map мы перезаписали тайл на 'P', поэтому тут просто создадим траву под ним
+                         pass # Трава уже создана в начале цикла
                     self.player = Player(self, x + TILE_SIZE/2, y + TILE_SIZE/2)
                 elif tile_char == 'T': 
                     tree = Tree(self.tree_img, x, y)
@@ -154,6 +228,10 @@ class Game:
         for _ in range(count):
             if len(self.items) >= MAX_ITEMS_ON_MAP: break
             item_type = random.choices(self.spawnable_item_types, weights=self.spawnable_item_weights, k=1)[0]
+            
+            # Доп защита, если карта маленькая и spawnable_tiles пуст
+            if not self.spawnable_tiles: break
+            
             pos_tuple = random.choice(self.spawnable_tiles)
             item_pos = pg.math.Vector2(pos_tuple) + pg.math.Vector2(TILE_SIZE / 2, TILE_SIZE / 2)
             if item_type in self.item_images:
@@ -246,8 +324,6 @@ class Game:
             # --- БЕЗОПАСНОЕ ПЕРЕКЛЮЧЕНИЕ F11 ---
             if event.type == pg.KEYDOWN:
                 if event.key == pg.K_F11:
-                    # Просто просим Pygame переключить режим.
-                    # Благодаря pg.SCALED в __init__, пропорции сохранятся.
                     pg.display.toggle_fullscreen()
 
             # --- ОСТАЛЬНЫЕ СОБЫТИЯ ---

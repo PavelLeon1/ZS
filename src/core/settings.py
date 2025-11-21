@@ -10,7 +10,6 @@ FULLSCREEN = False
 # Цвета (R, G, B)
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
-# --- НОВЫЕ ЦВЕТА ---
 RED = (200, 50, 50)
 GREEN = (50, 200, 50)
 BLUE = (50, 50, 200)
@@ -21,17 +20,25 @@ LIGHT_GREY = (100, 100, 100)
 # Настройки тайлов 
 TILE_SIZE = 64
 
+# Настройки генерации карты 
+MAP_WIDTH_TILES = 100  # ширина карты в клетках
+MAP_HEIGHT_TILES = 100 # высота карты в клетках
+# Шансы появления объектов (от 0.0 до 1.0) на клетках травы
+CHANCE_TREE = 0.05    # 5% 
+CHANCE_BUSH = 0.04    # 4%
+CHANCE_BENCH = 0.005  # 0.5%
+CHANCE_MUTANT = 0.01  # 1%
+
 # Настройки игрока
 PLAYER_SPEED = 200.0
 PLAYER_IMG = 'player_spritesheet.png' 
 DIAGONAL_SCALE_FACTOR = 1.35
 
-# --- НАСТРОЙКИ ВЫЖИВАНИЯ (НОВОЕ) ---
+# Настройки выживания
 PLAYER_MAX_HEALTH = 100
 PLAYER_MAX_HUNGER = 100
 PLAYER_MAX_THIRST = 100
 
-# Скорость убывания (ед. в секунду)
 HUNGER_DECAY = 0.05 
 THIRST_DECAY = 0.1 
 
@@ -54,7 +61,7 @@ ITEM_IMAGES = {
     'shank': 'item_shank.png',
     'apple': 'item_apple.png',
     'water': 'item_water.png',
-    'medkit': 'item_medkit.png'
+    'medkit': 'item_medkit.png' 
 }
 
 WORLD_SPAWN_WEIGHTS = {
@@ -90,7 +97,7 @@ CRAFTING_RECIPES = {
         'result_count': 1
     },
     'medkit': {
-        'ingredients': {'cloth': 3, 'fiber': 2}, 
+        'ingredients': {'cloth': 3, 'fiber': 2},
         'station': 'workbench', 
         'result_count': 1
     }
@@ -111,9 +118,9 @@ CRAFTING_FONT_SIZE = 16
 CRAFTING_TITLE_FONT_SIZE = 24
 
 CONSUMABLES = {
-    'apple': {'hunger': 20, 'health': 2, 'thirst': 5}, # Яблоко дает немного всего
-    'water': {'thirst': 40, 'health': 0, 'hunger': 0}, # Вода только поит
-    'can': {'hunger': 15, 'health': -5, 'thirst': 0},   # Консерву можно съесть, но она старая (чуть отнимает хп)
+    'apple': {'hunger': 20, 'health': 5, 'thirst': 5}, 
+    'water': {'thirst': 40, 'health': 0, 'hunger': 0}, 
+    'can': {'hunger': 15, 'health': -5, 'thirst': 0},
     'medkit': {'health': 50, 'hunger': 0, 'thirst': 0}
 }
 
