@@ -20,6 +20,9 @@ LIGHT_GREY = (100, 100, 100)
 # Настройки тайлов 
 TILE_SIZE = 64
 
+# Настройка графики
+DEFAULT_SMOOTH_SCALING = True
+
 # Настройки генерации карты 
 MAP_WIDTH_TILES = 100  # ширина карты в клетках
 MAP_HEIGHT_TILES = 100 # высота карты в клетках

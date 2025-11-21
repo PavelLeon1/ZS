@@ -4,24 +4,21 @@ from src.core.settings import *
 class Player(pg.sprite.Sprite):
     def __init__(self, game, x, y):
         super().__init__()
-        self.game = game
+        self.game = game # доступ к self.game.smooth_scaling
         self.groups = self.game.all_sprites, self.game.player_group
         pg.sprite.Sprite.__init__(self, self.groups)
 
         self.inventory = {
             'branch': 0, 'can': 0, 'metal': 0, 'cloth': 0,
-            'stone': 0, 'fiber': 0, 'apple': 0, 'water': 0,
+            'stone': 0, 'fiber': 0, 'apple': 0, 'water': 0, 
             'medkit': 0,
             'spear': 0, 'torch': 0, 'axe': 0, 'shank': 0
         }
 
-        # --- СТАТЫ ВЫЖИВАНИЯ ---
         self.health = PLAYER_MAX_HEALTH
         self.hunger = PLAYER_MAX_HUNGER
         self.thirst = PLAYER_MAX_THIRST
         self.alive = True
-        
-        # Переменная для хранения ближайшего объекта (для подсказки UI)
         self.closest_interactable = None
 
         self.animations = self._load_animations()
@@ -41,7 +38,6 @@ class Player(pg.sprite.Sprite):
         self.hitbox = pg.Rect(0, 0, TILE_SIZE * 0.6, TILE_SIZE * 0.6) 
         self.hitbox.center = self.pos
         self.rect.center = self.hitbox.center
-
         self.interaction_rect = self.hitbox.inflate(20, 20) 
         self.rect.center = self.hitbox.center
 
@@ -50,7 +46,6 @@ class Player(pg.sprite.Sprite):
         try:
             spritesheet = pg.image.load(path).convert_alpha()
         except pg.error:
-            print(f"ОШИБКА: Не найден файл спрайтов игрока по пути {path}")
             spritesheet = pg.Surface((192, 64))
             spritesheet.fill(RED)
 
@@ -78,12 +73,22 @@ class Player(pg.sprite.Sprite):
 
             for frame in idle_up_frames:
                 rotated_frame = pg.transform.rotate(frame, angle)
-                scaled_frame = pg.transform.scale(rotated_frame, (target_size, target_size))
+                
+                if self.game.smooth_scaling:
+                    scaled_frame = pg.transform.smoothscale(rotated_frame, (target_size, target_size))
+                else:
+                    scaled_frame = pg.transform.scale(rotated_frame, (target_size, target_size))
+                    
                 animations[direction]['idle'].append(scaled_frame)
             
             for frame in walk_up_frames:
                 rotated_frame = pg.transform.rotate(frame, angle)
-                scaled_frame = pg.transform.scale(rotated_frame, (target_size, target_size))
+                
+                if self.game.smooth_scaling:
+                    scaled_frame = pg.transform.smoothscale(rotated_frame, (target_size, target_size))
+                else:
+                    scaled_frame = pg.transform.scale(rotated_frame, (target_size, target_size))
+                    
                 animations[direction]['walk'].append(scaled_frame)
         
         return animations
