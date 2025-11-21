@@ -1,5 +1,3 @@
-# src/ui/crafting_menu_ui.py
-
 import pygame as pg
 from src.core.settings import *
 import os
@@ -10,7 +8,6 @@ class CraftingMenuUI:
         self.player = game.player
         self.display_surface = pg.display.get_surface()
 
-        # Загрузка ассетов
         font_path = os.path.join('assets', 'fonts', UI_FONT)
         self.font = pg.font.Font(font_path, CRAFTING_FONT_SIZE)
         self.title_font = pg.font.Font(font_path, CRAFTING_TITLE_FONT_SIZE)
@@ -43,10 +40,8 @@ class CraftingMenuUI:
         self.available_recipes.clear()
         recipes_to_check = []
         
-        # На верстаке доступны все рецепты (и ручные, и верстачные)
         if self.station_type == 'workbench':
             recipes_to_check = CRAFTING_RECIPES.items()
-        # В руках - только ручные
         elif self.station_type == 'hands':
             recipes_to_check = [ (name, data) for name, data in CRAFTING_RECIPES.items() if data['station'] == 'hands' ]
         
@@ -57,15 +52,39 @@ class CraftingMenuUI:
         if not self.visible:
             return
 
+        # --- КЛАВИАТУРА ---
         if event.type == pg.KEYDOWN:
-            if event.key == pg.K_UP:
+            if event.key in [pg.K_UP, pg.K_w]:
                 self.selected_index = (self.selected_index - 1) % len(self.available_recipes)
-            elif event.key == pg.K_DOWN:
+            elif event.key in [pg.K_DOWN, pg.K_s]:
                 self.selected_index = (self.selected_index + 1) % len(self.available_recipes)
-            elif event.key == pg.K_RETURN or event.key == pg.K_SPACE: # Крафт по Enter/Space
+            elif event.key in [pg.K_RETURN, pg.K_SPACE]:
                 self.craft_selected()
-            elif event.key == pg.K_c or event.key == pg.K_e or event.key == pg.K_ESCAPE:
-                self.game.toggle_crafting_menu() # Закрыть меню по C, E или Escape
+            elif event.key in [pg.K_c, pg.K_e, pg.K_ESCAPE]:
+                self.game.toggle_crafting_menu()
+
+        # --- МЫШЬ ---
+        # Проверяем наведение
+        if event.type == pg.MOUSEMOTION:
+            mouse_pos = pg.mouse.get_pos()
+            y_offset = 80
+            # Пробегаем по всем рецептам и смотрим, попала ли мышь
+            for index, recipe in enumerate(self.available_recipes):
+                # Примерные координаты строки рецепта
+                item_y = self.bg_rect.top + y_offset
+                rect = pg.Rect(self.bg_rect.left + 30, item_y, 300, 30) # Зона клика
+                
+                if rect.collidepoint(mouse_pos):
+                    self.selected_index = index
+                
+                y_offset += 40
+
+        # Проверяем клик
+        if event.type == pg.MOUSEBUTTONDOWN:
+            if event.button == 1: # ЛКМ
+                # Если мы уже выбрали предмет наведением, клик просто крафтит
+                # Можно добавить доп. проверку коллизии, но пока оставим так для отзывчивости
+                self.craft_selected()
 
     def craft_selected(self):
         if self.available_recipes:
@@ -76,37 +95,30 @@ class CraftingMenuUI:
         if not self.visible:
             return
 
-        # Рисуем фон меню
         self.display_surface.blit(self.bg_surf, self.bg_rect)
 
-        # Рисуем заголовок
         title_text = f"КРАФТ ({'Верстак' if self.station_type == 'workbench' else 'Руками'})"
         title_surf = self.title_font.render(title_text, True, WHITE)
         title_rect = title_surf.get_rect(midtop=self.bg_rect.midtop + pg.math.Vector2(0, 20))
         self.display_surface.blit(title_surf, title_rect)
 
-        # Рисуем список рецептов
         y_offset = 80
         for index, recipe in enumerate(self.available_recipes):
             recipe_name = recipe['name']
             recipe_data = recipe['data']
             
-            # --- Проверка, можно ли скрафтить ---
             can_craft = True
             for item, count in recipe_data['ingredients'].items():
                 if self.player.inventory.get(item, 0) < count:
                     can_craft = False
                     break
             
-            # Определяем цвет текста
-            text_color = WHITE if can_craft else (150, 150, 150) # Серый, если нельзя скрафтить
+            text_color = WHITE if can_craft else (150, 150, 150)
             
-            # --- Отрисовка названия рецепта ---
             item_surf = self.font.render(recipe_name.upper(), True, text_color)
             item_rect = item_surf.get_rect(topleft=self.bg_rect.topleft + pg.math.Vector2(30, y_offset))
             self.display_surface.blit(item_surf, item_rect)
             
-            # --- Отрисовка ингредиентов ---
             x_ingredient_offset = 150
             for item, count in recipe_data['ingredients'].items():
                 ing_text = f"{item}: {count}"
@@ -115,7 +127,6 @@ class CraftingMenuUI:
                 self.display_surface.blit(ing_surf, ing_rect)
                 x_ingredient_offset += 100
 
-            # --- Рисуем селектор ---
             if index == self.selected_index:
                 selector_rect = self.selector_surf.get_rect(centery=item_rect.centery, left=item_rect.left - 20)
                 self.display_surface.blit(self.selector_surf, selector_rect)

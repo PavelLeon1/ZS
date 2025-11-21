@@ -19,11 +19,9 @@ class Game:
         self.clock = pg.time.Clock()
         self.dt = 0 
         
-        # --- ИНИЦИАЛИЗАЦИЯ СОСТОЯНИЙ ---
         self.game_state = 'menu'
-        self.game_started = False 
+        self.game_started = False
         
-        # Шрифты для меню
         font_path = os.path.join('assets', 'fonts', UI_FONT)
         try:
             self.title_font = pg.font.Font(font_path, 60)
@@ -77,7 +75,6 @@ class Game:
         self.map_height = len(self.map_data) * TILE_SIZE
 
     def new(self):
-        # Сброс и создание новой игры
         self.all_sprites = pg.sprite.Group()
         self.tiles = pg.sprite.Group()
         self.walls = pg.sprite.Group()
@@ -94,15 +91,12 @@ class Game:
                 x = col * TILE_SIZE
                 y = row * TILE_SIZE
                 
-                if tile_char in ['0', '1']:
-                    self.spawnable_tiles.append((x, y))
-
+                if tile_char in ['0', '1']: self.spawnable_tiles.append((x, y))
                 tile = Tile(self.grass_img, x, y)
                 self.tiles.add(tile)
                 if tile_char == '1':
                     tile = Tile(self.asphalt_img, x, y)
                     self.tiles.add(tile)
-                
                 if tile_char == '#':
                     wall = Wall(self.grass_img, x, y)
                     self.walls.add(wall)
@@ -131,42 +125,31 @@ class Game:
                     self.all_sprites.add(bush)
                     self.resource_nodes.add(bush)
 
-        self.game_started = True
-        self.game_state = 'playing'
-
         self.spawn_items(initial_spawn=True)
         self.all_sprites.add(self.objects)  
         self.camera = Camera(self.map_width, self.map_height)
         self.inventory_ui = InventoryUI(self)
         self.crafting_menu_ui = CraftingMenuUI(self)
         
-        # Сброс состояния в игру
+        self.game_started = True
         self.game_state = 'playing'
 
     def spawn_items(self, initial_spawn=False):
         now = pg.time.get_ticks()
         if not initial_spawn and now - self.last_item_spawn_time < ITEM_SPAWN_INTERVAL:
             return
-
         if len(self.items) >= MAX_ITEMS_ON_MAP:
             return
-
         count = MAX_ITEMS_ON_MAP // 2 if initial_spawn else ITEM_SPAWN_BATCH_SIZE
-
         for _ in range(count):
-            if len(self.items) >= MAX_ITEMS_ON_MAP:
-                break
-
+            if len(self.items) >= MAX_ITEMS_ON_MAP: break
             item_type = random.choices(self.spawnable_item_types, weights=self.spawnable_item_weights, k=1)[0]
-            
             pos_tuple = random.choice(self.spawnable_tiles)
             item_pos = pg.math.Vector2(pos_tuple) + pg.math.Vector2(TILE_SIZE / 2, TILE_SIZE / 2)
-            
             if item_type in self.item_images:
                 item = Item(item_type, item_pos, self.item_images[item_type])
                 self.all_sprites.add(item)
                 self.items.add(item)
-        
         self.last_item_spawn_time = now
 
     def toggle_crafting_menu(self, station_type=None):
@@ -182,29 +165,24 @@ class Game:
         self.game_state = 'game_over'
         self.game_started = False
 
-    # --- ВСПОМОГАТЕЛЬНЫЙ МЕТОД ДЛЯ ТЕКСТА ---
     def draw_text_centered(self, text, font, color, y_offset=0):
         surf = font.render(text, True, color)
         rect = surf.get_rect(center=(WIDTH/2, HEIGHT/2 + y_offset))
         self.screen.blit(surf, rect)
 
-    # --- ОТРИСОВКА МЕНЮ ---
     def draw_menu(self):
         self.screen.fill(BLACK)
         self.draw_text_centered("ЗЕЛЁНЫЙ САВАН", self.title_font, GREEN, -60)
-        
         if self.game_started:
             self.draw_text_centered("Нажми ENTER чтобы ПРОДОЛЖИТЬ", self.menu_font, WHITE, 40)
             self.draw_text_centered("Нажми R чтобы НАЧАТЬ ЗАНОВО", self.menu_font, YELLOW, 90)
         else:
             self.draw_text_centered("Нажми ENTER для НОВОЙ ИГРЫ", self.menu_font, WHITE, 50)
-            
         self.draw_text_centered("Нажми ESC чтобы выйти", self.menu_font, (150, 150, 150), 150)
         pg.display.flip()
 
-    # --- ОТРИСОВКА GAME OVER ---
     def draw_game_over(self):
-        self.screen.fill((50, 0, 0)) # Темно-красный фон
+        self.screen.fill((50, 0, 0))
         self.draw_text_centered("ВЫ ПОГИБЛИ", self.title_font, RED, -50)
         self.draw_text_centered("Нажми R для рестарта", self.menu_font, WHITE, 50)
         self.draw_text_centered("Нажми ESC для выхода в меню", self.menu_font, (200, 200, 200), 100)
@@ -223,31 +201,27 @@ class Game:
         sys.exit()
 
     def update(self):
-        if self.game_state == 'playing':
+        # Мир на паузе, если открыт инвентарь
+        if self.game_state == 'playing' and not self.inventory_ui.active:
             self.all_sprites.update()
             self.camera.update(self.player)
             self.spawn_items()
-        # В меню и game_over логика мира не обновляется
 
     def draw(self):
-        # Проверка состояний
         if self.game_state == 'menu':
             self.draw_menu()
             return
-        
         if self.game_state == 'game_over':
             self.draw_game_over()
             return
 
-        # Основная отрисовка игры
         self.screen.fill(BLACK)
-        
         for sprite in self.tiles:
             self.screen.blit(sprite.image, self.camera.apply(sprite))
-        
         for sprite in sorted(self.all_sprites, key=lambda s: s.rect.centery):
             self.screen.blit(sprite.image, self.camera.apply(sprite))
 
+        # Инвентарь рисуем (он сам решит, что показывать)
         self.inventory_ui.draw()
 
         if self.game_state == 'crafting':
@@ -260,49 +234,46 @@ class Game:
             if event.type == pg.QUIT:
                 self.quit()  
             
-            # --- МЕНЮ ---
             if self.game_state == 'menu':
                 if event.type == pg.KEYDOWN:
                     if event.key == pg.K_RETURN:
-                        # Логика кнопки Enter
-                        if self.game_started:
-                            self.game_state = 'playing' # Просто снимаем паузу
-                        else:
-                            self.new() # Создаем новую игру
-                    
-                    if event.key == pg.K_r and self.game_started:
-                         self.new() # Принудительный рестарт из меню
-
-                    if event.key == pg.K_ESCAPE:
-                        self.quit()
+                        if self.game_started: self.game_state = 'playing'
+                        else: self.new()
+                    if event.key == pg.K_r and self.game_started: self.new()
+                    if event.key == pg.K_ESCAPE: self.quit()
                 return
 
-            # --- ИГРА ---
-            # Сначала передаем клики в UI инвентаря (для еды)
-            if self.game_state == 'playing':
-                # Обработка кликов по инвентарю (ЛКМ)
-                if event.type == pg.MOUSEBUTTONDOWN:
-                    if event.button == 1: # Левая кнопка
-                        self.inventory_ui.handle_click(event.pos)
+            if self.game_state == 'game_over':
+                if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_r: self.new() 
+                    if event.key == pg.K_ESCAPE: self.game_state = 'menu'
+                return
 
+            # --- ИГРОВЫЕ СОБЫТИЯ ---
+            
+            # 1. МЕНЮ КРАФТА
             if self.game_state == 'crafting':
                 self.crafting_menu_ui.handle_input(event)
                 continue 
 
-            if event.type == pg.KEYDOWN:
-                if event.key == pg.K_ESCAPE:
-                    self.game_state = 'menu' 
-                if event.key == pg.K_f:
-                    self.player.try_pickup_item()
-                if event.key == pg.K_e:
-                    self.player.interact()
-                if event.key == pg.K_c:
-                    self.toggle_crafting_menu('hands')
-            
-            # --- GAME OVER ---
-            if self.game_state == 'game_over':
-                 if event.type == pg.KEYDOWN:
-                    if event.key == pg.K_r:
-                        self.new() 
+            # 2. МЕНЮ ИНВЕНТАРЯ (Если открыто)
+            if self.inventory_ui.active:
+                self.inventory_ui.handle_input(event)
+                # Кнопки выхода из инвентаря
+                if event.type == pg.KEYDOWN and event.key in [pg.K_TAB, pg.K_ESCAPE]:
+                    self.inventory_ui.toggle()
+                continue
+
+            # 3. ОБЫЧНЫЙ РЕЖИМ
+            if self.game_state == 'playing':
+                if event.type == pg.KEYDOWN:
                     if event.key == pg.K_ESCAPE:
                         self.game_state = 'menu'
+                    if event.key == pg.K_TAB: 
+                        self.inventory_ui.toggle()
+                    if event.key == pg.K_f:
+                        self.player.try_pickup_item()
+                    if event.key == pg.K_e:
+                        self.player.interact()
+                    if event.key == pg.K_c:
+                        self.toggle_crafting_menu('hands')
