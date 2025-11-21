@@ -13,8 +13,13 @@ from src.sprites.item import Item
 class Game:
     def __init__(self):
         pg.init()
-        display_flags = pg.FULLSCREEN if FULLSCREEN else 0
-        self.screen = pg.display.set_mode((WIDTH, HEIGHT), display_flags)
+        
+        # --- НАСТРОЙКА ЭКРАНА ---
+        # Используем SCALED один раз при запуске.
+        # Это заставит Pygame самого следить за масштабом и черными полосами.
+        # vsync=1 убирает разрывы картинки.
+        self.screen = pg.display.set_mode((WIDTH, HEIGHT), pg.SCALED, vsync=1)
+        
         pg.display.set_caption(TITLE)
         self.clock = pg.time.Clock()
         self.dt = 0 
@@ -22,13 +27,18 @@ class Game:
         self.game_state = 'menu'
         self.game_started = False
         
+        # Загрузка шрифтов
         font_path = os.path.join('assets', 'fonts', UI_FONT)
         try:
             self.title_font = pg.font.Font(font_path, 60)
             self.menu_font = pg.font.Font(font_path, 30)
+            # Шрифт для подсказки про F11
+            self.small_font = pg.font.Font(font_path, 18)
         except:
+            print(f"Warning: Font not found at {font_path}, using system default.")
             self.title_font = pg.font.SysFont("Arial", 60)
             self.menu_font = pg.font.SysFont("Arial", 30)
+            self.small_font = pg.font.SysFont("Arial", 18)
 
         self.spawnable_tiles = []
         self.last_item_spawn_time = 0 
@@ -179,6 +189,7 @@ class Game:
         else:
             self.draw_text_centered("Нажми ENTER для НОВОЙ ИГРЫ", self.menu_font, WHITE, 50)
         self.draw_text_centered("Нажми ESC чтобы выйти", self.menu_font, (150, 150, 150), 150)
+        self.draw_text_centered("Нажми F11 для полного экрана", self.small_font, (100, 100, 100), 200)
         pg.display.flip()
 
     def draw_game_over(self):
@@ -201,7 +212,6 @@ class Game:
         sys.exit()
 
     def update(self):
-        # Мир на паузе, если открыт инвентарь
         if self.game_state == 'playing' and not self.inventory_ui.active:
             self.all_sprites.update()
             self.camera.update(self.player)
@@ -221,7 +231,6 @@ class Game:
         for sprite in sorted(self.all_sprites, key=lambda s: s.rect.centery):
             self.screen.blit(sprite.image, self.camera.apply(sprite))
 
-        # Инвентарь рисуем (он сам решит, что показывать)
         self.inventory_ui.draw()
 
         if self.game_state == 'crafting':
@@ -232,15 +241,16 @@ class Game:
     def events(self):
         for event in pg.event.get():
             if event.type == pg.QUIT:
-                self.quit()
+                self.quit()  
 
-            # --- ГЛОБАЛЬНОЕ ПЕРЕКЛЮЧЕНИЕ ЭКРАНА ---
-            # Работает в любом состоянии игры
+            # --- БЕЗОПАСНОЕ ПЕРЕКЛЮЧЕНИЕ F11 ---
             if event.type == pg.KEYDOWN:
                 if event.key == pg.K_F11:
+                    # Просто просим Pygame переключить режим.
+                    # Благодаря pg.SCALED в __init__, пропорции сохранятся.
                     pg.display.toggle_fullscreen()
 
-            # --- МЕНЮ ---
+            # --- ОСТАЛЬНЫЕ СОБЫТИЯ ---
             if self.game_state == 'menu':
                 if event.type == pg.KEYDOWN:
                     if event.key == pg.K_RETURN:
@@ -250,28 +260,22 @@ class Game:
                     if event.key == pg.K_ESCAPE: self.quit()
                 return
 
-            # --- GAME OVER ---
             if self.game_state == 'game_over':
                 if event.type == pg.KEYDOWN:
                     if event.key == pg.K_r: self.new() 
                     if event.key == pg.K_ESCAPE: self.game_state = 'menu'
                 return
 
-            # --- ИГРОВЫЕ СОБЫТИЯ ---
-            
-            # 1. МЕНЮ КРАФТА
             if self.game_state == 'crafting':
                 self.crafting_menu_ui.handle_input(event)
                 continue 
 
-            # 2. МЕНЮ ИНВЕНТАРЯ (Если открыто)
             if self.inventory_ui.active:
                 self.inventory_ui.handle_input(event)
                 if event.type == pg.KEYDOWN and event.key in [pg.K_TAB, pg.K_ESCAPE]:
                     self.inventory_ui.toggle()
                 continue
 
-            # 3. ОБЫЧНЫЙ РЕЖИМ
             if self.game_state == 'playing':
                 if event.type == pg.KEYDOWN:
                     if event.key == pg.K_ESCAPE:

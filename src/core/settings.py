@@ -1,9 +1,9 @@
 import pygame as pg
 
 # Настройки экрана
-WIDTH = 1024
-HEIGHT = 768
-FPS = 60
+WIDTH = 1280
+HEIGHT = 720
+FPS = 240
 TITLE = "Зелёный Саван"
 FULLSCREEN = False 
 
