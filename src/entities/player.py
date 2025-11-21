@@ -1,5 +1,3 @@
-# src/entities/player.py
-
 import pygame as pg
 from src.core.settings import *
 
@@ -10,14 +8,20 @@ class Player(pg.sprite.Sprite):
         self.groups = self.game.all_sprites, self.game.player_group
         pg.sprite.Sprite.__init__(self, self.groups)
 
-        # --- ИЗМЕНЕНИЕ: Расширяем инвентарь новыми предметами ---
         self.inventory = {
-            # Ресурсы
             'branch': 0, 'can': 0, 'metal': 0, 'cloth': 0,
             'stone': 0, 'fiber': 0,
-            # Инструменты
             'spear': 0, 'torch': 0, 'axe': 0, 'shank': 0
         }
+
+        # --- СТАТЫ ВЫЖИВАНИЯ ---
+        self.health = PLAYER_MAX_HEALTH
+        self.hunger = PLAYER_MAX_HUNGER
+        self.thirst = PLAYER_MAX_THIRST
+        self.alive = True
+        
+        # Переменная для хранения ближайшего объекта (для подсказки UI)
+        self.closest_interactable = None
 
         self.animations = self._load_animations()
         
@@ -33,7 +37,7 @@ class Player(pg.sprite.Sprite):
         self.pos = pg.math.Vector2(x, y)
         self.vel = pg.math.Vector2(0, 0)
         
-        self.hitbox = pg.Rect(0, 0, TILE_SIZE * 0.6, TILE_SIZE * 0.6) # Сделал хитбокс чуть меньше для удобства
+        self.hitbox = pg.Rect(0, 0, TILE_SIZE * 0.6, TILE_SIZE * 0.6) 
         self.hitbox.center = self.pos
         self.rect.center = self.hitbox.center
 
@@ -41,7 +45,16 @@ class Player(pg.sprite.Sprite):
         self.rect.center = self.hitbox.center
 
     def _load_animations(self):
-        spritesheet = pg.image.load('assets/graphics/player/player_spritesheet.png').convert_alpha()
+        # Путь проверь, чтобы совпадал с твоей структурой папок
+        path = 'assets/graphics/player/player_spritesheet.png'
+        try:
+            spritesheet = pg.image.load(path).convert_alpha()
+        except pg.error:
+            print(f"ОШИБКА: Не найден файл спрайтов игрока по пути {path}")
+            # Создаем заглушку, если файл не найден
+            spritesheet = pg.Surface((192, 64))
+            spritesheet.fill(RED)
+
         frame_width = spritesheet.get_width() // 3
         frame_height = spritesheet.get_height()
 
@@ -77,14 +90,12 @@ class Player(pg.sprite.Sprite):
         return animations
 
     def _get_status_and_direction(self):
-        # Логика остается прежней
         if self.vel.magnitude() == 0:
             self.status = 'idle'
         else:
             self.status = 'walk'
 
         if self.vel.magnitude() > 0:
-            # Сбрасываем направление, если нет движения по Y, чтобы 'right'/'left' работали
             if self.vel.y == 0:
                 self.direction = ''
 
@@ -103,7 +114,6 @@ class Player(pg.sprite.Sprite):
                 else: self.direction = 'left'
 
     def _animate(self):
-        # Логика остается прежней
         animation_frames = self.animations[self.direction][self.status]
         
         now = pg.time.get_ticks()
@@ -114,7 +124,6 @@ class Player(pg.sprite.Sprite):
             self.rect = self.image.get_rect(center = self.hitbox.center)
 
     def get_keys(self):
-        # Логика остается прежней
         self.vel = pg.math.Vector2(0, 0)
         keys = pg.key.get_pressed()
         if keys[pg.K_LEFT] or keys[pg.K_a]:
@@ -129,100 +138,65 @@ class Player(pg.sprite.Sprite):
         if self.vel.magnitude() > 0:
             self.vel = self.vel.normalize()
 
-    # --- ЗНАЧИТЕЛЬНОЕ ИЗМЕНЕНИЕ: Новая функция коллизий ---
     def check_collisions(self):
-        # Двигаем по X
         self.pos.x += self.vel.x * PLAYER_SPEED * self.game.dt
         self.hitbox.centerx = round(self.pos.x)
         
-        # Проверяем столкновения по X
         colliding_walls = pg.sprite.spritecollide(self, self.game.walls, False, lambda player, wall: player.hitbox.colliderect(wall.rect))
         if colliding_walls:
-            wall = colliding_walls[0] # Берем первую стену, с которой столкнулись
-            if self.vel.x > 0: # Шли вправо
+            wall = colliding_walls[0] 
+            if self.vel.x > 0: 
                 self.hitbox.right = wall.rect.left
-            if self.vel.x < 0: # Шли влево
+            if self.vel.x < 0: 
                 self.hitbox.left = wall.rect.right
-            self.pos.x = self.hitbox.centerx # Синхронизируем pos после коррекции
+            self.pos.x = self.hitbox.centerx 
 
-        # Двигаем по Y
         self.pos.y += self.vel.y * PLAYER_SPEED * self.game.dt
         self.hitbox.centery = round(self.pos.y)
 
-        # Проверяем столкновения по Y
         colliding_walls = pg.sprite.spritecollide(self, self.game.walls, False, lambda player, wall: player.hitbox.colliderect(wall.rect))
         if colliding_walls:
             wall = colliding_walls[0]
-            if self.vel.y > 0: # Шли вниз
+            if self.vel.y > 0: 
                 self.hitbox.bottom = wall.rect.top
-            if self.vel.y < 0: # Шли вверх
+            if self.vel.y < 0: 
                 self.hitbox.top = wall.rect.bottom
-            self.pos.y = self.hitbox.centery # Синхронизируем pos после коррекции
+            self.pos.y = self.hitbox.centery 
 
-    # --- НОВЫЙ МЕТОД: Попытка подобрать предмет ---
     def try_pickup_item(self):
-        # Ищем все предметы, с которыми соприкасается хитбокс игрока
         hits = pg.sprite.spritecollide(self, self.game.items, False, lambda player, item: player.hitbox.colliderect(item.rect))
         if hits:
-            # Берем первый предмет из списка столкновений
             closest_item = hits[0] 
-            
-            # Пытаемся добавить предмет в инвентарь
             if self.add_to_inventory(closest_item.item_type):
-                # Если добавление прошло успешно, удаляем предмет с карты
                 closest_item.kill()
 
-    def update(self):
-        self.get_keys()
-        self._get_status_and_direction()
-        
-        self.check_collisions()
-        
-        # --- НОВОЕ: Обновляем позицию зоны взаимодействия вместе с игроком ---
-        self.interaction_rect.center = self.hitbox.center
-
-        self._animate()
-        self.rect.center = self.hitbox.center
-    
-    # --- ИЗМЕНЕНИЕ: Метод теперь возвращает True/False и проверяет лимит ---
     def add_to_inventory(self, item_type):
         if item_type in self.inventory:
-            # Проверяем, не переполнен ли стак
             if self.inventory[item_type] < MAX_ITEM_STACK:
                 self.inventory[item_type] += 1
-                print(f"Подобрано: {item_type}. Всего в инвентаре: {self.inventory}")
-                return True # Предмет успешно подобран
+                print(f"Подобрано: {item_type}. Инвентарь: {self.inventory}")
+                return True 
             else:
-                print(f"Не удалось подобрать {item_type}. Инвентарь полон.")
-                return False # Не удалось подобрать
+                print(f"Инвентарь полон для {item_type}.")
+                return False 
         else:
-            print(f"Попытка подобрать неизвестный предмет: {item_type}")
             return False
         
     def interact(self):
-        # --- ИЗМЕНЕНИЕ: Метод теперь проверяет и верстаки, и ресурсы ---
-
-        # 1. Проверяем, есть ли рядом верстак
         station_hits = pg.sprite.spritecollide(self, self.game.crafting_stations, False, lambda p, s: p.interaction_rect.colliderect(s.rect))
         if station_hits:
             self.game.toggle_crafting_menu(station_hits[0].type)
-            return # Если нашли верстак, выходим, чтобы не рубить дерево одновременно
+            return 
 
-        # 2. Если верстака нет, проверяем, есть ли рядом ресурс
         node_hits = pg.sprite.spritecollide(self, self.game.resource_nodes, False, lambda p, n: p.interaction_rect.colliderect(n.rect))
         if node_hits:
             node = node_hits[0]
             node_info = RESOURCE_NODES[node.obj_type]
             required_tool = node_info['tool']
 
-            # Проверяем, есть ли у игрока нужный инструмент
             if self.inventory.get(required_tool, 0) > 0:
-                print(f"Используем {required_tool} на {node.obj_type}...")
                 damage = node_info['damage_per_hit']
-                
-                # Если объект уничтожен, добавляем ресурсы
                 if node.take_damage(damage):
-                    print(f"{node.obj_type} уничтожен!")
                     for item_name, count in node_info['drops'].items():
                         for _ in range(count):
                             self.add_to_inventory(item_name)
@@ -230,30 +204,81 @@ class Player(pg.sprite.Sprite):
                 print(f"Нужен инструмент: {required_tool}")
             return
 
-        print("Не с чем взаимодействовать.")
-
     def craft_item(self, recipe_name):
         if recipe_name in CRAFTING_RECIPES:
             recipe = CRAFTING_RECIPES[recipe_name]
-            
-            # Проверяем, есть ли у нас достаточно ингредиентов
             can_craft = all(self.inventory.get(item, 0) >= count for item, count in recipe['ingredients'].items())
             
             if can_craft:
-                # --- ИСПРАВЛЕНИЕ: Проверяем, есть ли место для нового предмета ---
                 if self.inventory[recipe_name] + recipe['result_count'] <= MAX_ITEM_STACK:
-                    # Забираем ингредиенты
                     for item, count in recipe['ingredients'].items():
                         self.inventory[item] -= count
                     
-                    # --- ИСПРАВЛЕНИЕ: Правильно добавляем результирующий предмет ---
-                    # Имя результирующего предмета - это и есть recipe_name
                     self.inventory[recipe_name] += recipe['result_count']
-                    print(f"--- Создан предмет: {recipe_name.upper()} ---")
-                    print(f"Текущий инвентарь: {self.inventory}")
+                    print(f"Создан: {recipe_name}")
                 else:
-                    print(f"Не удалось создать {recipe_name}: нет места в инвентаре.")
+                    print(f"Нет места для {recipe_name}.")
+
+    # --- НОВАЯ ЛОГИКА ВЫЖИВАНИЯ ---
+    def update_survival(self):
+        if not self.alive: return
+
+        self.hunger -= HUNGER_DECAY * self.game.dt
+        self.thirst -= THIRST_DECAY * self.game.dt
+
+        # Урон от голода/жажды
+        if self.hunger <= 0 or self.thirst <= 0:
+            self.health -= 5 * self.game.dt
+            self.hunger = max(0, self.hunger)
+            self.thirst = max(0, self.thirst)
+
+        # Смерть
+        if self.health <= 0:
+            self.health = 0
+            self.alive = False
+            self.game.game_over()
+
+    # --- НОВАЯ ЛОГИКА ПОДСКАЗОК ---
+    def check_interaction_hints(self):
+        self.closest_interactable = None
+        
+        # 1. Предметы
+        item_hits = pg.sprite.spritecollide(self, self.game.items, False, lambda p, i: p.interaction_rect.colliderect(i.rect))
+        if item_hits:
+            self.closest_interactable = (item_hits[0], "F: Подобрать")
+            return
+
+        # 2. Верстаки
+        station_hits = pg.sprite.spritecollide(self, self.game.crafting_stations, False, lambda p, s: p.interaction_rect.colliderect(s.rect))
+        if station_hits:
+            self.closest_interactable = (station_hits[0], "E: Верстак")
+            return
+
+        # 3. Ресурсы (деревья и т.д.)
+        node_hits = pg.sprite.spritecollide(self, self.game.resource_nodes, False, lambda p, n: p.interaction_rect.colliderect(n.rect))
+        if node_hits:
+            node = node_hits[0]
+            required_tool = RESOURCE_NODES[node.obj_type]['tool']
+            
+            # Если есть инструмент - подсказка добыть, если нет - что нужно
+            if self.inventory.get(required_tool, 0) > 0:
+                self.closest_interactable = (node, f"E: Добыть ({required_tool})")
             else:
-                print(f"Не удалось создать {recipe_name}: не хватает ресурсов.")
-        else:
-            print(f"Неизвестный рецепт: {recipe_name}")
+                self.closest_interactable = (node, f"Нужен: {required_tool}")
+            return
+
+    def update(self):
+        if not self.alive: return
+        
+        self.get_keys()
+        self._get_status_and_direction()
+        self.check_collisions()
+        
+        self.interaction_rect.center = self.hitbox.center
+
+        # Обновляем выживание и ищем подсказки
+        self.update_survival()
+        self.check_interaction_hints()
+
+        self._animate()
+        self.rect.center = self.hitbox.center
