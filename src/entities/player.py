@@ -10,7 +10,7 @@ class Player(pg.sprite.Sprite):
 
         self.inventory = {
             'branch': 0, 'can': 0, 'metal': 0, 'cloth': 0,
-            'stone': 0, 'fiber': 0,
+            'stone': 0, 'fiber': 0, 'apple': 0, 'water': 0,
             'spear': 0, 'torch': 0, 'axe': 0, 'shank': 0
         }
 
@@ -282,3 +282,19 @@ class Player(pg.sprite.Sprite):
 
         self._animate()
         self.rect.center = self.hitbox.center
+
+    def consume_item(self, item_name):
+        # Проверяем, съедобен ли предмет и есть ли он
+        if item_name in CONSUMABLES and self.inventory.get(item_name, 0) > 0:
+            effects = CONSUMABLES[item_name]
+            
+            # Применяем эффекты
+            self.health = min(PLAYER_MAX_HEALTH, self.health + effects.get('health', 0))
+            self.hunger = min(PLAYER_MAX_HUNGER, self.hunger + effects.get('hunger', 0))
+            self.thirst = min(PLAYER_MAX_THIRST, self.thirst + effects.get('thirst', 0))
+            
+            # Убираем 1 предмет
+            self.inventory[item_name] -= 1
+            print(f"Скушано: {item_name}. Эффекты: {effects}")
+            return True
+        return False

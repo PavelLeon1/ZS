@@ -20,7 +20,8 @@ class Game:
         self.dt = 0 
         
         # --- ИНИЦИАЛИЗАЦИЯ СОСТОЯНИЙ ---
-        self.game_state = 'menu' # Начальное состояние - меню
+        self.game_state = 'menu'
+        self.game_started = False 
         
         # Шрифты для меню
         font_path = os.path.join('assets', 'fonts', UI_FONT)
@@ -130,6 +131,9 @@ class Game:
                     self.all_sprites.add(bush)
                     self.resource_nodes.add(bush)
 
+        self.game_started = True
+        self.game_state = 'playing'
+
         self.spawn_items(initial_spawn=True)
         self.all_sprites.add(self.objects)  
         self.camera = Camera(self.map_width, self.map_height)
@@ -176,6 +180,7 @@ class Game:
 
     def game_over(self):
         self.game_state = 'game_over'
+        self.game_started = False
 
     # --- ВСПОМОГАТЕЛЬНЫЙ МЕТОД ДЛЯ ТЕКСТА ---
     def draw_text_centered(self, text, font, color, y_offset=0):
@@ -186,9 +191,15 @@ class Game:
     # --- ОТРИСОВКА МЕНЮ ---
     def draw_menu(self):
         self.screen.fill(BLACK)
-        self.draw_text_centered("ЗЕЛЁНЫЙ САВАН", self.title_font, GREEN, -50)
-        self.draw_text_centered("Нажми ENTER чтобы начать", self.menu_font, WHITE, 50)
-        self.draw_text_centered("Нажми ESC чтобы выйти", self.menu_font, (150, 150, 150), 100)
+        self.draw_text_centered("ЗЕЛЁНЫЙ САВАН", self.title_font, GREEN, -60)
+        
+        if self.game_started:
+            self.draw_text_centered("Нажми ENTER чтобы ПРОДОЛЖИТЬ", self.menu_font, WHITE, 40)
+            self.draw_text_centered("Нажми R чтобы НАЧАТЬ ЗАНОВО", self.menu_font, YELLOW, 90)
+        else:
+            self.draw_text_centered("Нажми ENTER для НОВОЙ ИГРЫ", self.menu_font, WHITE, 50)
+            
+        self.draw_text_centered("Нажми ESC чтобы выйти", self.menu_font, (150, 150, 150), 150)
         pg.display.flip()
 
     # --- ОТРИСОВКА GAME OVER ---
@@ -249,35 +260,49 @@ class Game:
             if event.type == pg.QUIT:
                 self.quit()  
             
-            # --- СОБЫТИЯ ДЛЯ МЕНЮ ---
+            # --- МЕНЮ ---
             if self.game_state == 'menu':
                 if event.type == pg.KEYDOWN:
                     if event.key == pg.K_RETURN:
-                        self.new()
+                        # Логика кнопки Enter
+                        if self.game_started:
+                            self.game_state = 'playing' # Просто снимаем паузу
+                        else:
+                            self.new() # Создаем новую игру
+                    
+                    if event.key == pg.K_r and self.game_started:
+                         self.new() # Принудительный рестарт из меню
+
                     if event.key == pg.K_ESCAPE:
                         self.quit()
                 return
 
-            # --- СОБЫТИЯ ДЛЯ GAME OVER ---
-            if self.game_state == 'game_over':
-                if event.type == pg.KEYDOWN:
-                    if event.key == pg.K_r:
-                        self.new() # Рестарт
-                    if event.key == pg.K_ESCAPE:
-                        self.game_state = 'menu'
-                return
+            # --- ИГРА ---
+            # Сначала передаем клики в UI инвентаря (для еды)
+            if self.game_state == 'playing':
+                # Обработка кликов по инвентарю (ЛКМ)
+                if event.type == pg.MOUSEBUTTONDOWN:
+                    if event.button == 1: # Левая кнопка
+                        self.inventory_ui.handle_click(event.pos)
 
-            # --- СОБЫТИЯ В ИГРЕ ---
             if self.game_state == 'crafting':
                 self.crafting_menu_ui.handle_input(event)
                 continue 
 
             if event.type == pg.KEYDOWN:
                 if event.key == pg.K_ESCAPE:
-                    self.game_state = 'menu' # Пауза
+                    self.game_state = 'menu' 
                 if event.key == pg.K_f:
                     self.player.try_pickup_item()
                 if event.key == pg.K_e:
                     self.player.interact()
                 if event.key == pg.K_c:
                     self.toggle_crafting_menu('hands')
+            
+            # --- GAME OVER ---
+            if self.game_state == 'game_over':
+                 if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_r:
+                        self.new() 
+                    if event.key == pg.K_ESCAPE:
+                        self.game_state = 'menu'

@@ -31,8 +31,8 @@ PLAYER_MAX_HUNGER = 100
 PLAYER_MAX_THIRST = 100
 
 # Скорость убывания (ед. в секунду)
-HUNGER_DECAY = 0.8 
-THIRST_DECAY = 1.5 
+HUNGER_DECAY = 0.05 
+THIRST_DECAY = 0.1 
 
 # Настройки спавна
 ITEM_SPAWN_INTERVAL = 20000 
@@ -50,16 +50,20 @@ ITEM_IMAGES = {
     'spear': 'item_spear.png',
     'torch': 'item_torch.png',
     'axe': 'item_axe.png',
-    'shank': 'item_shank.png'
+    'shank': 'item_shank.png',
+    'apple': 'item_apple.png',
+    'water': 'item_water.png'
 }
 
 WORLD_SPAWN_WEIGHTS = {
     'branch': 10,
     'stone': 8,
+    'apple': 6,   
     'cloth': 5,
+    'fiber': 4,
+    'water': 4,    
     'can': 3,
-    'metal': 2,
-    'fiber': 4
+    'metal': 2
 }
 
 CRAFTING_RECIPES = {
@@ -85,7 +89,7 @@ CRAFTING_RECIPES = {
     }
 }
 
-INVENTORY_RESOURCES = ['branch', 'can', 'metal', 'cloth', 'stone', 'fiber']
+INVENTORY_RESOURCES = ['branch', 'can', 'metal', 'cloth', 'stone', 'fiber', 'apple', 'water']
 INVENTORY_TOOLS = ['spear', 'torch', 'axe', 'shank']
 
 MAX_ITEM_STACK = 10 
@@ -98,6 +102,12 @@ CRAFTING_MENU_WIDTH = 400
 CRAFTING_MENU_HEIGHT = 500
 CRAFTING_FONT_SIZE = 16
 CRAFTING_TITLE_FONT_SIZE = 24
+
+CONSUMABLES = {
+    'apple': {'hunger': 20, 'health': 5, 'thirst': 5}, # Яблоко дает немного всего
+    'water': {'thirst': 40, 'health': 0, 'hunger': 0}, # Вода только поит
+    'can': {'hunger': 15, 'health': -5, 'thirst': 0}   # Консерву можно съесть, но она старая (чуть отнимает хп)
+}
 
 RESOURCE_NODES = {
     'tree': {

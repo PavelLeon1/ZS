@@ -16,6 +16,9 @@ class InventoryUI:
         self.slot_bg = pg.image.load(slot_path).convert_alpha()
         self.slot_bg = pg.transform.scale(self.slot_bg, (INVENTORY_SLOT_SIZE, INVENTORY_SLOT_SIZE))
 
+        # Список rect-ов слотов для обработки кликов мышки
+        self.active_slots = [] 
+
     def draw_bar(self, x, y, value, max_value, color, label):
         # Размеры полоски
         bar_width = 200
@@ -56,39 +59,59 @@ class InventoryUI:
             self.display_surface.blit(text_surf, bg_rect)
 
     def draw(self):
-        # 1. Рисуем статы выживания (левый верхний угол)
+        self.active_slots.clear() # Очищаем список активных слотов перед отрисовкой
+
+        # 1. Полоски
         self.draw_bar(20, 20, self.player.health, PLAYER_MAX_HEALTH, RED, "HP")
         self.draw_bar(20, 45, self.player.hunger, PLAYER_MAX_HUNGER, GREEN, "EDA")
         self.draw_bar(20, 70, self.player.thirst, PLAYER_MAX_THIRST, BLUE, "VODA")
 
-        # 2. Рисуем инвентарь
-        # Ресурсы (справа)
-        for index, item_name in enumerate(INVENTORY_RESOURCES):
-            x = WIDTH - INVENTORY_SLOT_SIZE - INVENTORY_PADDING
-            y = INVENTORY_PADDING + index * (INVENTORY_SLOT_SIZE + INVENTORY_PADDING)
-            self._draw_slot(x, y, item_name)
+        # 2. Динамический инвентарь
+        # Объединяем списки, чтобы пробежаться по всем возможным предметам
+        all_possible_items = INVENTORY_RESOURCES + INVENTORY_TOOLS
+        
+        current_slot_index = 0 # Индекс для позиционирования (чтобы не было дырок)
 
-        # Инструменты (справа, но ниже или отдельной колонкой, сделаем слева для разнообразия или под ресурсами)
-        # Вернем как было, справа
-        start_y_tools = INVENTORY_PADDING + len(INVENTORY_RESOURCES) * (INVENTORY_SLOT_SIZE + INVENTORY_PADDING) + 20
-        for index, item_name in enumerate(INVENTORY_TOOLS):
-            x = WIDTH - INVENTORY_SLOT_SIZE - INVENTORY_PADDING
-            y = start_y_tools + index * (INVENTORY_SLOT_SIZE + INVENTORY_PADDING)
-            self._draw_slot(x, y, item_name)
+        for item_name in all_possible_items:
+            count = self.player.inventory.get(item_name, 0)
+            
+            # РИСУЕМ ТОЛЬКО ЕСЛИ ПРЕДМЕТ ЕСТЬ (> 0)
+            if count > 0:
+                x = WIDTH - INVENTORY_SLOT_SIZE - INVENTORY_PADDING
+                y = INVENTORY_PADDING + current_slot_index * (INVENTORY_SLOT_SIZE + INVENTORY_PADDING)
+                
+                # Рисуем слот и запоминаем его Rect и Имя предмета
+                slot_rect = self._draw_slot(x, y, item_name, count)
+                self.active_slots.append((slot_rect, item_name))
+                
+                current_slot_index += 1
 
-        # 3. Рисуем подсказки в мире
+        # 3. Подсказки
         self.draw_interaction_hint()
 
-    def _draw_slot(self, x, y, item_name):
+    def _draw_slot(self, x, y, item_name, count):
+        # Рисуем фон
         self.display_surface.blit(self.slot_bg, (x, y))
+        slot_rect = pg.Rect(x, y, INVENTORY_SLOT_SIZE, INVENTORY_SLOT_SIZE)
 
+        # Иконка
         if item_name in self.game.item_images:
             item_image = self.game.item_images[item_name]
             item_rect = item_image.get_rect(center=(x + INVENTORY_SLOT_SIZE / 2, y + INVENTORY_SLOT_SIZE / 2))
             self.display_surface.blit(item_image, item_rect)
         
-        item_count = self.player.inventory.get(item_name, 0)
-        if item_count > 0:
-            count_surf = self.font.render(str(item_count), True, WHITE)
+        # Количество
+        if count > 0:
+            count_surf = self.font.render(str(count), True, WHITE)
             count_rect = count_surf.get_rect(bottomright=(x + INVENTORY_SLOT_SIZE - 5, y + INVENTORY_SLOT_SIZE - 5))
             self.display_surface.blit(count_surf, count_rect)
+            
+        return slot_rect
+
+    # --- ОБРАБОТКА КЛИКА ---
+    def handle_click(self, mouse_pos):
+        for slot_rect, item_name in self.active_slots:
+            if slot_rect.collidepoint(mouse_pos):
+                # Если кликнули по слоту - пытаемся съесть/выпить
+                self.player.consume_item(item_name)
+                return
