@@ -232,8 +232,15 @@ class Game:
     def events(self):
         for event in pg.event.get():
             if event.type == pg.QUIT:
-                self.quit()  
-            
+                self.quit()
+
+            # --- ГЛОБАЛЬНОЕ ПЕРЕКЛЮЧЕНИЕ ЭКРАНА ---
+            # Работает в любом состоянии игры
+            if event.type == pg.KEYDOWN:
+                if event.key == pg.K_F11:
+                    pg.display.toggle_fullscreen()
+
+            # --- МЕНЮ ---
             if self.game_state == 'menu':
                 if event.type == pg.KEYDOWN:
                     if event.key == pg.K_RETURN:
@@ -243,6 +250,7 @@ class Game:
                     if event.key == pg.K_ESCAPE: self.quit()
                 return
 
+            # --- GAME OVER ---
             if self.game_state == 'game_over':
                 if event.type == pg.KEYDOWN:
                     if event.key == pg.K_r: self.new() 
@@ -259,7 +267,6 @@ class Game:
             # 2. МЕНЮ ИНВЕНТАРЯ (Если открыто)
             if self.inventory_ui.active:
                 self.inventory_ui.handle_input(event)
-                # Кнопки выхода из инвентаря
                 if event.type == pg.KEYDOWN and event.key in [pg.K_TAB, pg.K_ESCAPE]:
                     self.inventory_ui.toggle()
                 continue

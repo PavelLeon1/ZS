@@ -53,7 +53,8 @@ ITEM_IMAGES = {
     'axe': 'item_axe.png',
     'shank': 'item_shank.png',
     'apple': 'item_apple.png',
-    'water': 'item_water.png'
+    'water': 'item_water.png',
+    'medkit': 'item_medkit.png'
 }
 
 WORLD_SPAWN_WEIGHTS = {
@@ -87,16 +88,21 @@ CRAFTING_RECIPES = {
         'ingredients': {'metal': 1, 'cloth': 1},
         'station': 'workbench', 
         'result_count': 1
+    },
+    'medkit': {
+        'ingredients': {'cloth': 3, 'fiber': 2}, 
+        'station': 'workbench', 
+        'result_count': 1
     }
 }
 
-INVENTORY_RESOURCES = ['branch', 'can', 'metal', 'cloth', 'stone', 'fiber', 'apple', 'water']
+INVENTORY_RESOURCES = ['branch', 'can', 'metal', 'cloth', 'stone', 'fiber', 'apple', 'water', 'medkit']
 INVENTORY_TOOLS = ['spear', 'torch', 'axe', 'shank']
 
 MAX_ITEM_STACK = 10 
 INVENTORY_SLOT_SIZE = 60 
 INVENTORY_PADDING = 10   
-UI_FONT = 'VyazPixel.ttf' 
+UI_FONT = 'gameUI.otf' 
 UI_FONT_SIZE = 18
 
 CRAFTING_MENU_WIDTH = 400
@@ -105,9 +111,10 @@ CRAFTING_FONT_SIZE = 16
 CRAFTING_TITLE_FONT_SIZE = 24
 
 CONSUMABLES = {
-    'apple': {'hunger': 20, 'health': 5, 'thirst': 5}, # Яблоко дает немного всего
+    'apple': {'hunger': 20, 'health': 2, 'thirst': 5}, # Яблоко дает немного всего
     'water': {'thirst': 40, 'health': 0, 'hunger': 0}, # Вода только поит
-    'can': {'hunger': 15, 'health': -5, 'thirst': 0}   # Консерву можно съесть, но она старая (чуть отнимает хп)
+    'can': {'hunger': 15, 'health': -5, 'thirst': 0},   # Консерву можно съесть, но она старая (чуть отнимает хп)
+    'medkit': {'health': 50, 'hunger': 0, 'thirst': 0}
 }
 
 RESOURCE_NODES = {

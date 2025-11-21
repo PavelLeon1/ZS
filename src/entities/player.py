@@ -11,6 +11,7 @@ class Player(pg.sprite.Sprite):
         self.inventory = {
             'branch': 0, 'can': 0, 'metal': 0, 'cloth': 0,
             'stone': 0, 'fiber': 0, 'apple': 0, 'water': 0,
+            'medkit': 0,
             'spear': 0, 'torch': 0, 'axe': 0, 'shank': 0
         }
 
